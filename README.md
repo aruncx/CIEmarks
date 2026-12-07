@@ -12,7 +12,7 @@ Designed & developed by **Arun Xavier**, Dept. of EEE, Vidya Academy of Science 
 4. **Match students**: by register number, then by name. Spelling differences are offered for confirmation.
 5. **Review, edit & verify**: an editable student-wise table with search, filters, sorting and summary charts.
 6. **Question-wise split-up**: each student's Series 1 and Series 2 marks are split across the questions. OR choices share one column, and questions without marks are left blank.
-7. **Download**: one Excel workbook (Print Format, Series 1 & 2 split-ups, Final Marks, Summary, Configuration) and one PDF report.
+7. **Download**: one Excel workbook (Print Format, Series 1 & 2 split-ups, Final Marks, Summary, Configuration, Notes) and one PDF report. The printable sheets and the PDF carry only the marks and signature lines; how each mark was worked out is listed on the Notes sheet.
 
 Absent marks can be entered as `AB`, `-1`, `.1` or left blank.
 

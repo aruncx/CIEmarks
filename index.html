@@ -1984,6 +1984,10 @@ function renderStep3() {
   $('#cS1Raw').value = c.s1Raw; $('#cS2Raw').value = c.s2Raw; $('#a1Raw').value = c.a1Raw; $('#a2Raw').value = c.a2Raw;
   $('#decimals').value = c.decimals; $('#rounding').value = c.rounding; $('#customPct').value = c.customPct;
   $('#distCard').hidden = !!c.pbl;
+  const W = c.pbl ? 'project' : 'assignment', Wc = c.pbl ? 'Project' : 'Assignments';
+  const sm = $$('#smode .opt small');
+  sm[0].textContent = `Pasted marks are kept when they fit. If the KTU mark can't be reached with them, or the student was absent (AB, -1, .1 or blank), Series marks are worked out as KTU − attendance − ${W}, shared between the two tests by the student's performance.`;
+  sm[1].textContent = `${Wc} at ${c.pbl ? 'its' : 'their'} entered marks (or full marks if not entered); the rest of the KTU mark is shared between Series 1 and 2 by performance.`;
   $$('#smode input').forEach(i => { i.checked = i.value === (c.seriesMode || 'reconcile'); i.onchange = () => { c.seriesMode = i.value; touch(); }; });
   $$('#compTable [data-c]').forEach(i => i.oninput = () => { const v = numOrNull(i.value); c[i.dataset.c] = v == null ? NaN : v; updateCfgUI(); touch(); });
   $$('#compTable [data-lbl]').forEach(i => i.oninput = () => { c[i.dataset.lbl] = i.value || (i.dataset.lbl === 'a1Label' ? 'Assignment 1' : 'Assignment 2'); touch(); });
@@ -2355,14 +2359,9 @@ async function exportXlsx() {
       }
     });
     let er = 10 + rows.length + 1;
-    const pend = rows.filter(x => x.status === 'provisional').length, nd = rows.filter(x => x.status === 'missing' || x.status === 'invalid');
-    const note = (txt, color) => { pw.mergeCells(`A${er}:${PL}${er}`); const cl = pw.getCell(`A${er}`); cl.value = txt; cl.font = { size: 8.5, italic: true, color: { argb: color || 'FF475569' } }; cl.alignment = { wrapText: true }; pw.getRow(er).height = 24; er++; };
-    if (pend) note(`${pend} record(s) contain provisional assignment marks not yet verified by the faculty member.`, 'FFB45309');
-    const dvr = rows.filter(x => x.r.notes && x.r.notes.length);
-    if (dvr.length) { note('Marks worked out from the KTU internal mark: ' + dvr.map(x => `${x.st.reg} (${x.r.notes.join('; ')})`).join('; '), 'FF1D4ED8'); pw.getRow(er - 1).height = Math.min(400, 14 + Math.ceil(pw.getCell(`A${er - 1}`).value.length / 120) * 12); }
-    if (nd.length) note(`${nd.length} record(s) shown in red or “—” need review or additional data: ` + nd.map(x => x.st.reg || x.st.name).join(', '), 'FFC42B2B');
     er += 3;
-    [['A', 'C', 'Faculty in charge'], ['D', 'F', 'Head of the Department'], ['G', PL, 'Principal']].forEach(([a, b, t]) => { pw.mergeCells(`${a}${er}:${b}${er}`); const cl = pw.getCell(`${a}${er}`); cl.value = t; cl.font = { size: 10, bold: true }; cl.alignment = { horizontal: 'center' }; cl.border = { top: { style: 'thin' } }; });
+    er += 1;
+    [['A', 'C', 'Faculty in charge'], [c.pbl ? 'F' : 'G', PL, 'Head of the Department']].forEach(([a, b, t]) => { pw.mergeCells(`${a}${er}:${b}${er}`); const cl = pw.getCell(`${a}${er}`); cl.value = t; cl.font = { size: 10, bold: true }; cl.alignment = { horizontal: 'center' }; cl.border = { top: { style: 'thin' } }; });
     rows.filter(x => x.status === 'missing' || x.status === 'invalid').forEach(x => { const row = pw.getRow(10 + x.i); for (let cn = 4; cn <= PN; cn++) if (row.getCell(cn).value === '—' || x.status === 'invalid') row.getCell(cn).font = { size: 10, color: { argb: 'FFC42B2B' } }; });
   }
   const SV = splitReady();
@@ -2446,6 +2445,30 @@ async function exportXlsx() {
   s3.mergeCells('A1:B1'); s3.getCell('A1').value = 'Assessment configuration'; s3.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; s3.getCell('A1').fill = fill('FF1D4ED8'); s3.getRow(1).height = 26; s3.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
   const cfgRows = [['KTU scheme', schemeOf().name + (c.pbl ? ' — PBL course (Project instead of assignments)' : '')], ...(c.pbl ? [['Project maximum (weightage)', c.a1Max], ['Project marks entered out of', c.pjRaw]] : [['Assignment 1 marks entered out of', c.a1Raw], ['Assignment 2 marks entered out of', c.a2Raw]]), ['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
   cfgRows.forEach((v, k) => { const row = s3.getRow(3 + k); row.values = v; if (v[0]) { row.getCell(1).font = { bold: true }; row.getCell(1).border = border; row.getCell(2).border = border; row.getCell(2).alignment = { horizontal: 'left', wrapText: true }; } });
+  // Last sheet: calculation notes (kept out of the printable sheets)
+  {
+    const nt = wb.addWorksheet('Notes');
+    [7, 16, 34, 18, 70, 60].forEach((w, i) => nt.getColumn(i + 1).width = w);
+    nt.mergeCells('A1:F1'); nt.getCell('A1').value = 'Calculation notes'; nt.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; nt.getCell('A1').fill = fill('FF1D4ED8'); nt.getRow(1).height = 26; nt.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
+    const para = (r, txt, color) => { nt.mergeCells(`A${r}:F${r}`); const cl = nt.getCell(`A${r}`); cl.value = txt; cl.font = { size: 10, color: { argb: color || 'FF334155' } }; cl.alignment = { wrapText: true, vertical: 'top' }; nt.getRow(r).height = Math.max(16, Math.ceil(txt.length / 150) * 15); };
+    let r = 3;
+    para(r++, `${schemeOf().name}${c.pbl ? ' (PBL course)' : ''}: ${schemeLine(c)}.`);
+    para(r++, `Attendance marks = attendance % ÷ 100 × ${c.attMax}. Series marks are converted to their weightage (mark ÷ maximum × weightage). ${c.pbl ? 'Project' : 'Assignment'} marks = KTU mark − attendance − Series marks${c.pbl ? '' : ', shared between Assignment 1 and 2 according to the entered assignment marks where available'}.`);
+    const pend = rows.filter(x => x.status === 'provisional' && !x.r.asgActual).length;
+    if (pend) para(r++, `${pend} record(s) contain ${c.pbl ? 'project' : 'assignment'} marks worked out from the KTU internal mark and not yet verified by the faculty member.`, 'FFB45309');
+    if (splitReady()) para(r++, 'Series Test question-wise marks are generated by splitting each student\'s Series total across the questions of the question paper. Totals are the Series marks used in the CIE calculation; OR alternatives share one column; a blank cell means no marks for that question.');
+    r++;
+    const hdr = nt.getRow(r++); hdr.values = ['Sl. No.', 'Register No.', 'Student Name', 'Status', 'Marks worked out / adjusted', 'Needs attention'];
+    hdr.eachCell(cl => { cl.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cl.fill = fill(BL); cl.border = border; cl.alignment = { vertical: 'middle', wrapText: true }; });
+    const list = rows.filter(x => (x.r.notes && x.r.notes.length) || x.r.flags.length);
+    if (!list.length) para(r++, 'No marks were worked out or adjusted, and no record needs attention.');
+    list.forEach((x, k) => {
+      const row = nt.getRow(r++); row.values = [x.sl, x.st.reg, x.st.name, STATUS[x.status][0], (x.r.notes || []).join('; '), x.r.flags.join('; ')];
+      row.eachCell({ includeEmpty: true }, (cl, cn) => { if (cn > 6) return; cl.border = border; cl.alignment = { wrapText: true, vertical: 'top' }; cl.font = { size: 10, color: { argb: cn === 5 ? 'FF1D4ED8' : cn === 6 ? 'FFC42B2B' : 'FF0F172A' } }; if (k % 2) cl.fill = fill('FFF5F8FF'); });
+    });
+    const SV2 = splitReady();
+    if (SV2) ['s1', 's2'].forEach(sk => { const miss = SV2[sk].sts.filter(s2 => s2.total == null); if (miss.length) { r++; para(r++, `No ${SK[sk].lab} split-up (no ${SK[sk].lab} mark): ` + miss.map(s2 => `${s2.reg || s2.name} (${s2.why})`).join('; '), 'FF64748B'); } });
+  }
   const buf = await wb.xlsx.writeBuffer();
   await saveFile(fileBase() + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 }
@@ -2495,7 +2518,7 @@ async function exportPdf() {
   const ver = rows.filter(x => x.status === 'verified').length, rev = rows.filter(x => x.status === 'invalid' || x.status === 'missing').length;
   y = section(y, 'Student-wise CIE marks', 'blue');
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
-  doc.text(`${rows.length} students  ·  Average KTU mark ${ktuS.avg == null ? '—' : ktuS.avg.toFixed(2)} / ${c.finalMax}  ·  Average attendance ${attS.avg == null ? '—' : attS.avg.toFixed(1)}%  ·  ${ver} verified  ·  ${rev} need review`, 18, y); y += 3;
+  doc.text(`${rows.length} students  ·  Average KTU mark ${ktuS.avg == null ? '—' : ktuS.avg.toFixed(2)} / ${c.finalMax}  ·  Average attendance ${attS.avg == null ? '—' : attS.avg.toFixed(1)}%`, 18, y); y += 3;
   const PC = [
     { h: 'Sl.', v: x => x.sl, st: { halign: 'center', cellWidth: 10 } }, { h: 'Student Name', v: x => x.st.name, st: { cellWidth: c.pbl ? 78 : 68 } }, { h: 'Register No.', v: x => x.st.reg, st: { cellWidth: 26 } },
     { h: `KTU\n/${c.finalMax}`, v: x => fk(x.st.ktu), st: { halign: 'right', fontStyle: 'bold' } }, { h: `Attend.\n/${c.attMax}`, v: x => num(x.r.att), st: { halign: 'right' } },
@@ -2504,7 +2527,7 @@ async function exportPdf() {
     { h: `Series 1\n/${c.s1W}`, v: x => num(x.r.s1c), st: { halign: 'right' }, k: 's1' }, { h: `Series 2\n/${c.s2W}`, v: x => num(x.r.s2c), st: { halign: 'right' }, k: 's2' },
     { h: `Total\n/${c.finalMax}`, v: x => num(x.r.total), st: { halign: 'right', fontStyle: 'bold', textColor: COL.blue } }, { h: 'Status', v: x => STATUS[x.status][0], st: { cellWidth: 25, fontStyle: 'bold' }, k: 'status' }
   ];
-  function pm(x) { return x.status === 'provisional' && !x.r.asgActual ? '*' : ''; }
+  function pm() { return ''; }
   const head = [PC.map(p => p.h)];
   const body = rows.map(x => PC.map(p => p.v(x)));
   const colSt = {}; PC.forEach((p, k) => colSt[k] = p.st);
@@ -2517,15 +2540,7 @@ async function exportPdf() {
       if ((k === 's1' && x.r.derived && x.r.derived.s1) || (k === 's2' && x.r.derived && x.r.derived.s2)) h.cell.styles.textColor = COL.blue;
     } });
   y = doc.lastAutoTable.finalY + 5;
-  const notes = [];
-  if (rows.some(x => x.status === 'provisional' && !x.r.asgActual)) notes.push([`* Provisional: ${c.pbl ? 'project' : 'assignment'} marks worked out from the KTU internal mark, pending verification by the faculty member.`, [180, 83, 9]]);
-  const dvr = rows.filter(x => x.r.notes && x.r.notes.length);
-  if (dvr.length) notes.push(['Marks worked out from the KTU internal mark (series shown in blue): ' + dvr.map(x => `${x.st.reg} (${x.r.notes.join('; ')})`).join('; '), COL.blue]);
-  const flagged = rows.filter(x => x.status === 'invalid' || x.status === 'missing');
-  if (flagged.length) notes.push([`${flagged.length} record(s) need review or additional data: ` + flagged.map(x => `${x.st.reg || x.st.name} (${x.r.flags[0]})`).join('; '), [196, 43, 43]]);
-  doc.setFontSize(7.8);
-  notes.forEach(([txt, col]) => { const ls = doc.splitTextToSize(txt, W - 24); if (y + ls.length * 3.4 > Hh - 18) { doc.addPage(); footer('blue')(); y = 16; } doc.setTextColor(...col); doc.text(ls.map(l => l.replace(/→/g, '->')), 12, y); y += ls.length * 3.4 + 1.5; });
-  const sign = (yy) => { doc.setTextColor(15, 23, 42); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setDrawColor(148, 163, 184); doc.setLineWidth(0.2); [['Faculty in charge', 12], ['Head of the Department', W / 2 - 30], ['Principal', W - 72]].forEach(([t, x]) => { doc.line(x, yy, x + 60, yy); doc.text(t, x, yy + 4.5); }); };
+  const sign = (yy) => { doc.setTextColor(15, 23, 42); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setDrawColor(148, 163, 184); doc.setLineWidth(0.2); [['Faculty in charge', 12], ['Head of the Department', W - 72]].forEach(([t, x]) => { doc.line(x, yy, x + 60, yy); doc.text(t, x, yy + 4.5); }); };
   y += 14; if (y > Hh - 20) { doc.addPage(); footer('blue')(); y = 40; } sign(y);
 
   // ---- Sections 2 & 3: question-wise split-ups
@@ -2536,16 +2551,12 @@ async function exportPdf() {
     band(`${SK[sk].lab} — Question-wise Split-up`, mt.exam ? mt.exam : (m.college || ''), col);
     let yy = tiles([['Course', [mt.courseCode || m.courseCode, mt.courseName || m.courseName].filter(Boolean).join(' – ')], ['Exam', [mt.month, mt.year].filter(Boolean).join(' ') || '—'], ['Max. marks', v.struct.total], ['Duration', mt.duration || '—'], ['Pattern', eff.map(e => `${e.label}(${e.max})`).join(' ')]], col, 31) + 4;
     yy = section(yy, `${SK[sk].lab} question-wise marks`, col);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.3); doc.setTextColor(71, 85, 105);
-    doc.text('Each total is the student’s Series mark; OR alternatives share one column; a blank cell means no marks for that question.', 18, yy); yy += 3;
     const sh = [['Sl.', 'Register No.', 'Student Name', ...eff.map(e => `${e.label}\n(${e.max})`), `Total\n(${v.struct.total})`]];
     const sb = v.sts.map(s => { const r = g[s.id]; const abTot = s.total === 0 && /AB|absent|blank/.test(s.note || ''); return s.total == null ? [s.sl, s.reg, s.name, ...eff.map(() => ''), s.absent ? 'AB' : '—'] : [s.sl, s.reg, s.name, ...r.vals.map(x => x ? String(x) : ''), abTot ? 'AB' : String(s.total)]; });
     const cs = { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 26 }, 2: { cellWidth: 70 } };
     eff.forEach((e, k) => cs[3 + k] = { halign: 'center' }); cs[3 + eff.length] = { halign: 'center', fontStyle: 'bold', textColor: COL[col] };
     doc.autoTable({ ...tableStyle(col), startY: yy, head: sh, body: sb, columnStyles: cs, didParseCell: h => { if (h.section === 'body' && v.sts[h.row.index].note && h.column.index === 3 + eff.length) h.cell.styles.textColor = COL.blue; } });
-    let y2 = doc.lastAutoTable.finalY + 5; doc.setFontSize(7.8);
-    const dv = v.sts.filter(s => s.note), sk2 = v.sts.filter(s => s.total == null);
-    [[dv.length ? `${SK[sk].lab} mark worked out from the KTU internal mark: ` + dv.map(s => `${s.reg} (${s.note})`).join('; ') : '', COL.blue], [sk2.length ? `No split-up (no ${SK[sk].lab} mark): ` + sk2.map(s => `${s.reg || s.name} (${s.why})`).join('; ') : '', [100, 116, 139]]].forEach(([txt, cc]) => { if (!txt) return; const ls = doc.splitTextToSize(txt, W - 24); if (y2 + ls.length * 3.4 > Hh - 18) { doc.addPage(); footer(col)(); y2 = 16; } doc.setTextColor(...cc); doc.text(ls.map(l => l.replace(/→/g, '->')), 12, y2); y2 += ls.length * 3.4 + 1.5; });
+    void 0;
   });
   if (typeof doc.putTotalPages === 'function') doc.putTotalPages('{total}');
   await saveFile(fileBase() + '.pdf', doc.output('blob'));
@@ -2800,8 +2811,6 @@ function addSplitSheets(wb, V) {
       line(1, mt.college || S.meta.college || '', { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }); ws.getCell('A1').fill = fill(TH.dark); ws.getRow(1).height = 26; ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
       line(2, (mt.exam || `${SK[sk].lab}`) + (mt.month && !(mt.exam || '').includes(mt.year) ? `, ${mt.month} ${mt.year}` : ''), { bold: true, size: 11, color: { argb: TH.ink } }); ws.getCell('A2').fill = fill(TH.mid); ws.getRow(2).height = 20;
       line(3, [mt.courseCode || S.meta.courseCode, mt.courseName || S.meta.courseName].filter(Boolean).join(' – ') + `   |   Max. Marks: ${v.struct.total}` + (mt.duration ? `   |   Duration: ${mt.duration}` : ''), { size: 10, color: { argb: TH.ink } }); ws.getCell('A3').fill = fill(TH.soft);
-      line(4, `${SK[sk].lab} question-wise marks: generated by splitting each student's actual ${SK[sk].lab} total across questions; totals are the actual marks. OR alternatives are recorded in one column. A blank cell means no marks for that question.`, { italic: true, size: 8.5, color: { argb: 'FF64748B' } });
-      ws.getRow(4).height = 24;
       const hr = ws.getRow(6); hr.values = heads; hr.height = 32;
       hr.eachCell(c => { c.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } }; c.fill = fill(TH.dark); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = border; });
       v.sts.forEach((s, i) => {
@@ -2812,10 +2821,7 @@ function addSplitSheets(wb, V) {
       });
       ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6 + v.sts.length, column: N } };
       ws.getColumn(1).width = 8; ws.getColumn(2).width = 16; ws.getColumn(3).width = Math.min(46, Math.max(18, ...v.sts.map(s => s.name.length)) + 3); for (let c = 4; c <= N; c++) ws.getColumn(c).width = Math.max(8, Math.max(...eff.map(e => e.label.length)) + 2);
-      const dv = v.sts.filter(s => s.note);
-      if (dv.length) { const r = 7 + v.sts.length + 1 + (v.sts.some(s => s.total == null) ? 1 : 0); ws.mergeCells(`A${r}:${L}${r}`); const cl = ws.getCell(`A${r}`); cl.value = `${SK[sk].lab} mark worked out from the KTU internal mark: ` + dv.map(s => `${s.reg} (${s.note})`).join('; '); cl.font = { size: 8.5, italic: true, color: { argb: 'FF1D4ED8' } }; cl.alignment = { wrapText: true, vertical: 'top' }; ws.getRow(r).height = Math.min(400, 14 + Math.ceil(cl.value.length / 110) * 12); }
-      const sk2 = v.sts.filter(s => s.total == null);
-      if (sk2.length) { const r = 8 + v.sts.length; ws.mergeCells(`A${r}:${L}${r}`); ws.getCell(`A${r}`).value = `No split-up (no ${SK[sk].lab} mark): ` + sk2.map(s => `${s.reg || s.name} (${s.why})`).join('; '); ws.getCell(`A${r}`).font = { size: 8.5, italic: true, color: { argb: 'FF64748B' } }; ws.getCell(`A${r}`).alignment = { wrapText: true }; ws.getRow(r).height = 30; }
+      void 0;
     });
 }
 async function exportSplit(btn) {
