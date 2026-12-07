@@ -297,7 +297,7 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
     <div class="pnav"><div class="row" style="gap:8px"><button class="btn lg" data-step="1"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Back</button></div><div class="pn-info small muted grow" ></div><div class="row" style="gap:8px"><button class="btn pri lg" id="to3" disabled>Continue to Configuration <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
     <div class="sec-h"><span class="sec-n">A</span><div><b class="h3">Series Test question papers</b><div class="small muted">PDF or Word. Check the questions, marks and OR choices that were read, correct anything, then confirm. Optional if you don't need the question-wise split-up.</div></div></div>
     <div class="grid2" id="qpCards"></div>
-    <div class="sec-h" style="margin-top:24px"><span class="sec-n">B</span><div class="grow"><b class="h3">Enter Series Examination Marks</b><div class="small muted">Copy the University Register Number, Student Name, Series 1 and Series 2 marks from Excel (in that order) and paste them directly below.</div></div><label class="toggle"><input type="checkbox" id="withReg" checked> Include Register Number column <span class="chip">recommended</span></label></div>
+    <div class="sec-h" style="margin-top:24px"><span class="sec-n">B</span><div class="grow"><b class="h3">Enter Series Examination Marks</b><div class="small muted">Copy Register Number, Student Name, Series 1, Series 2, Assignment 1 and Assignment 2 (or Project for PBL courses) from Excel, in that order, and paste them below. Assignment / project columns are optional.</div></div><div style="display:grid;gap:4px;justify-items:end"><label class="toggle"><input type="checkbox" id="withReg" checked> Include Register Number column <span class="chip">recommended</span></label><div id="pblBox"><label class="toggle"><input type="checkbox" id="pblChk"> PBL course (Project instead of assignments)</label><div class="small muted" id="pblInfo" style="text-align:right"></div></div></div></div>
     <div class="card pad">
       <div class="row" style="margin-bottom:12px">
         <div class="grow small muted" id="pasteInfo">Select the columns in Excel → <span class="kbd">Ctrl</span> + <span class="kbd">C</span> → click a cell below → <span class="kbd">Ctrl</span> + <span class="kbd">V</span></div>
@@ -307,6 +307,7 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
       <div id="pasteNotes"></div>
       <div class="pgrid-wrap"><div class="tw pgrid" id="pgrid"></div><div class="empty-hint" id="emptyHint"><div><div class="ficon" style="margin:0 auto 10px"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></div><b>Click the first cell and press <span class="kbd">Ctrl</span>+<span class="kbd">V</span></b><div class="small muted" style="margin-top:6px">Rows and columns are detected automatically from Excel. Header rows are recognised and removed. You can also type marks directly.</div></div></div></div>
       <div class="stats" id="pasteStats" style="margin-top:14px"></div>
+      <div class="maxrow" id="asgMaxRow"></div>
       <div class="maxrow">
         <div class="maxcard"><label for="s1Raw">Series Test 1 Maximum Marks<small>Marks the question paper was set for</small></label><input class="in" id="s1Raw" type="number" min="1" step="0.5" inputmode="decimal"></div>
         <div class="maxcard"><label for="s2Raw">Series Test 2 Maximum Marks<small>Can differ from Series Test 1</small></label><input class="in" id="s2Raw" type="number" min="1" step="0.5" inputmode="decimal"></div>
@@ -359,7 +360,7 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
           <div class="grid2" style="margin-top:12px"><div><label class="f" for="cS1Raw">Series 1 raw maximum</label><input class="in" id="cS1Raw" type="number" min="1" step="0.5"></div><div><label class="f" for="cS2Raw">Series 2 raw maximum</label><input class="in" id="cS2Raw" type="number" min="1" step="0.5"></div></div>
           <p class="small muted" id="convEx" style="margin:10px 0 0"></p>
         </div>
-        <div class="card pad">
+        <div class="card pad" id="distCard">
           <b class="h3">Assignment distribution</b>
           <p class="small muted" style="margin:4px 0 10px">How the derived assignment balance is split between the two assignments.</p>
           <div class="seg" id="distSeg"><button data-d="equal">Equal</button><button data-d="proportional">By maximums</button><button data-d="custom">Custom %</button></div>
@@ -813,23 +814,26 @@ const Core = (() => {
     name: /name/i,
     reg: /reg|register|univ|ktu\s*id|roll/i,
     s1: /(series|test|s|ct|ia|exam|internal)\s*[-_ ]*(test\s*)?(1|i|one)\b|^s1$|first/i,
-    s2: /(series|test|s|ct|ia|exam|internal)\s*[-_ ]*(test\s*)?(2|ii|two)\b|^s2$|second/i
+    s2: /(series|test|s|ct|ia|exam|internal)\s*[-_ ]*(test\s*)?(2|ii|two)\b|^s2$|second/i,
+    a1: /(assign|asgn|assgn|asn|^a)\w*\s*[-_ ]*(1|i|one)\b|^a1$/i,
+    a2: /(assign|asgn|assgn|asn|^a)\w*\s*[-_ ]*(2|ii|two)\b|^a2$/i,
+    pj: /project|pbl|mini\s*project|course\s*project/i
   };
 
-  function detectColumns(rows) {
+  // fields: numeric fields expected after name/reg, in their usual left-to-right order
+  function detectColumns(rows, fields = ['s1', 's2']) {
     const nonEmpty = rows.filter(r => r.some(c => String(c).trim()));
-    if (!nonEmpty.length) return { header: false, map: {}, ncols: 0, notes: [] };
+    if (!nonEmpty.length) return { header: false, map: {}, ncols: 0, notes: [], extra: 0 };
     const ncols = Math.max(...nonEmpty.map(r => r.length));
     const first = nonEmpty[0];
-    const looksHeader = first.some(c => /name|series|test|reg|roll|mark|s1|s2|sl/i.test(c)) && !first.some(c => REG_RE.test(normReg(c))) && first.filter(c => parseMark(c).state === 'ok').length < 2;
+    const looksHeader = first.some(c => /name|series|test|reg|roll|mark|s1|s2|sl|assign|project|cat/i.test(c)) && !first.some(c => REG_RE.test(normReg(c))) && first.filter(c => parseMark(c).state === 'ok').length < 2;
     const map = {}; const notes = [];
     if (looksHeader) {
       first.forEach((c, i) => {
         const t = String(c).trim();
-        if (map.reg == null && HDR.reg.test(t) && !HDR.name.test(t)) map.reg = i;
-        else if (map.name == null && HDR.name.test(t)) map.name = i;
-        else if (map.s1 == null && HDR.s1.test(t)) map.s1 = i;
-        else if (map.s2 == null && HDR.s2.test(t)) map.s2 = i;
+        if (map.reg == null && HDR.reg.test(t) && !HDR.name.test(t)) { map.reg = i; return; }
+        if (map.name == null && HDR.name.test(t)) { map.name = i; return; }
+        for (const f of ['pj', 'a1', 'a2', 's1', 's2']) if (fields.includes(f) && map[f] == null && HDR[f].test(t)) { map[f] = i; return; }
       });
     }
     const data = looksHeader ? nonEmpty.slice(1) : nonEmpty;
@@ -837,7 +841,7 @@ const Core = (() => {
     for (let c = 0; c < ncols; c++) {
       const vals = data.map(r => String(r[c] ?? '').trim()).filter(Boolean);
       const n = vals.length || 1;
-      const seq = vals.length > 1 && vals.every((v, i) => /^\d+$/.test(v) && +v === +vals[0] + i);
+      const seq = (vals.length >= 3 || (vals.length > 1 && c === 0)) && +vals[0] <= 1 && vals.every((v, i) => /^\d+$/.test(v) && +v === +vals[0] + i);
       stat.push({
         reg: vals.filter(v => REG_RE.test(normReg(v))).length / n,
         num: vals.filter(v => ['ok', 'absent'].includes(parseMark(v).state)).length / n,
@@ -850,12 +854,9 @@ const Core = (() => {
     if (map.reg == null) map.reg = pick(s => s.reg, 0.6);
     if (map.name == null) map.name = pick(s => s.text, 0.5);
     const numCols = stat.map((s, i) => i).filter(i => !used.has(i) && stat[i].num >= 0.6 && !stat[i].seq);
-    if (map.s1 == null && map.s2 == null && numCols.length >= 2) { const pair = numCols.slice(-2); map.s1 = pair[0]; map.s2 = pair[1]; pair.forEach(i => used.add(i)); }
-    else {
-      if (map.s1 == null) map.s1 = numCols.find(i => !used.has(i) && i !== map.s2);
-      if (map.s1 != null) used.add(map.s1);
-      if (map.s2 == null) map.s2 = numCols.find(i => !used.has(i));
-    }
+    const todo = fields.filter(f => map[f] == null);
+    // assign the remaining numeric columns left to right, in field order
+    numCols.slice(0, todo.length).forEach((ci, k) => { map[todo[k]] = ci; used.add(ci); });
     let extra = 0;
     for (let c = 0; c < ncols; c++) if (!Object.values(map).includes(c) && stat[c].filled && !stat[c].seq) extra++;
     for (let c = 0; c < ncols; c++) if (!Object.values(map).includes(c) && stat[c].filled) notes.push(`Column ${c + 1}${looksHeader && first[c] ? ' (“' + first[c] + '”)' : ''} was not used${stat[c].seq ? ' — looks like serial numbers' : ''}.`);
@@ -866,7 +867,8 @@ const Core = (() => {
     const recs = []; let empty = 0; let headerSkipped = 0;
     rows.forEach(r => {
       if (!r.some(c => String(c).trim())) { empty++; return; }
-      recs.push({ name: String(r[map.name] ?? '').trim(), reg: map.reg != null ? normReg(r[map.reg]) : '', s1: String(r[map.s1] ?? '').trim(), s2: String(r[map.s2] ?? '').trim() });
+      const g = k => map[k] != null ? String(r[map[k]] ?? '').trim() : '';
+      recs.push({ name: g('name'), reg: map.reg != null ? normReg(r[map.reg]) : '', s1: g('s1'), s2: g('s2'), a1: g('a1'), a2: g('a2'), pj: g('pj') });
     });
     return { recs, empty, headerSkipped };
   }
@@ -876,7 +878,7 @@ const Core = (() => {
     rows.forEach(r => { const n = norm(r.name); if (n) nameCount[n] = (nameCount[n] || 0) + 1; if (r.reg) regCount[r.reg] = (regCount[r.reg] || 0) + 1; });
     const stats = { total: 0, valid: 0, invalid: 0, duplicate: 0, missing: 0 };
     const res = rows.map(r => {
-      const blank = !r.name && !r.reg && !r.s1 && !r.s2;
+      const blank = !r.name && !r.reg && !r.s1 && !r.s2 && !r.a1 && !r.a2 && !r.pj;
       if (blank) return { blank: true, issues: [] };
       stats.total++;
       const iss = []; let dup = false, miss = false, bad = false;
@@ -890,6 +892,11 @@ const Core = (() => {
         else if (p.state === 'absent') { iss.push(lab + ' absent'); miss = true; }
         else if (p.state === 'invalid') { iss.push(lab + ' is not a number'); bad = true; }
         else if (p.v > max) { iss.push(`${lab} exceeds ${max}`); bad = true; }
+      });
+      (cfg.pbl ? [['pj', cfg.pjRaw, 'Project']] : [['a1', cfg.a1Raw, 'Assignment 1'], ['a2', cfg.a2Raw, 'Assignment 2']]).forEach(([k, max, lab]) => {
+        const p = parseMark(r[k]);
+        if (p.state === 'invalid') { iss.push(lab + ' is not a number'); bad = true; }
+        else if (p.state === 'ok' && p.v > max) { iss.push(`${lab} exceeds ${max}`); bad = true; }
       });
       if (dup) stats.duplicate++;
       if (miss) stats.missing++;
@@ -970,7 +977,7 @@ const Core = (() => {
   /* ---------- Calculation engine ---------- */
   const DEFAULT_CFG = {
     finalMax: 40, attMax: 5, a1Max: 7.5, a2Max: 7.5, s1W: 10, s2W: 10, s1Raw: 40, s2Raw: 40,
-    a1Raw: 10, a2Raw: 10, a1Label: 'Assignment 1', a2Label: 'Assignment 2',
+    a1Raw: 10, a2Raw: 10, pjRaw: 30, pbl: false, a1Label: 'Assignment 1', a2Label: 'Assignment 2',
     dist: 'equal', customPct: 50, decimals: 2, rounding: 'half-up', seriesMode: 'reconcile'
   };
 
@@ -986,6 +993,7 @@ const Core = (() => {
     }
   }
   function splitPct(cfg) {
+    if (cfg.pbl || !(cfg.a2Max > 0)) return 1;
     if (cfg.dist === 'custom') return Math.max(0, Math.min(100, +cfg.customPct)) / 100;
     if (cfg.dist === 'proportional') { const t = cfg.a1Max + cfg.a2Max; return t ? cfg.a1Max / t : 0.5; }
     return 0.5;
@@ -1001,16 +1009,17 @@ const Core = (() => {
   // Work out Series marks from the KTU mark: KTU − attendance − assignment = Series share.
   // mode 'reconcile': keep pasted marks when they fit; otherwise change them as little as possible.
   // mode 'derive': always use assignment at full marks.
-  function deriveSeries(ktu, att, P, cfg, mode, R) {
+  function deriveSeries(ktu, att, P, cfg, mode, R, asgP) {
     const K = ['s1', 's2'], W = { s1: cfg.s1W, s2: cfg.s2W }, RAW = { s1: cfg.s1Raw, s2: cfg.s2Raw };
-    const amax = fix(cfg.a1Max + cfg.a2Max), ok = k => P[k].state === 'ok';
+    const amaxFull = fix(cfg.a1Max + cfg.a2Max), ok = k => P[k].state === 'ok';
+    const amax = asgP != null && (mode === 'derive' || !(ok('s1') && ok('s2'))) ? Math.min(asgP, amaxFull) : amaxFull;
     const conv = (k, v) => R(v / RAW[k] * W[k]);
     const pct = k => ok(k) ? P[k].v / RAW[k] : null;
     let keep = {}, C;
     if (mode === 'reconcile' && ok('s1') && ok('s2')) {
       const bal = fix(ktu - att - conv('s1', P.s1.v) - conv('s2', P.s2.v));
-      if (bal >= -1e-9 && bal <= amax + 1e-9) return null;
-      C = ktu - att - (bal < 0 ? 0 : amax);
+      if (bal >= -1e-9 && bal <= amaxFull + 1e-9) return null;
+      C = ktu - att - (bal < 0 ? 0 : amaxFull);
     } else if (mode === 'reconcile' && (ok('s1') || ok('s2'))) {
       const k = ok('s1') ? 's1' : 's2'; keep[k] = true;
       C = ktu - att - amax;
@@ -1032,7 +1041,7 @@ const Core = (() => {
     const free = K.filter(k => !keep[k]);
     for (let g = 0; g < 400; g++) {
       const asg = fix(ktu - att - conv('s1', raw.s1) - conv('s2', raw.s2));
-      if (asg > amax + 1e-9) { const k = free.filter(k => raw[k] < RAW[k]).sort((a, b) => raw[a] / RAW[a] - raw[b] / RAW[b])[0]; if (!k) break; raw[k]++; }
+      if (asg > amaxFull + 1e-9) { const k = free.filter(k => raw[k] < RAW[k]).sort((a, b) => raw[a] / RAW[a] - raw[b] / RAW[b])[0]; if (!k) break; raw[k]++; }
       else if (asg < -1e-9) { const k = free.filter(k => raw[k] > 0).sort((a, b) => raw[b] / RAW[b] - raw[a] / RAW[a])[0]; if (!k) break; raw[k]--; }
       else break;
     }
@@ -1041,6 +1050,22 @@ const Core = (() => {
     const show = k => ok(k) ? P[k].v : P[k].state === 'absent' ? 'AB' : 'blank';
     const note = K.filter(k => which[k]).map(k => `${k === 's1' ? 'Series 1' : 'Series 2'} ${show(k)} → ${raw[k]}`).join(', ') + (mode === 'derive' ? ' (derived from KTU mark)' : ' (to match KTU mark)');
     return { vals: raw, which, note };
+  }
+
+  // pasted assignment / project marks, converted to weightage
+  function pastedAsg(pr, cfg, R) {
+    if (!pr) return { total: null };
+    if (cfg.pbl) {
+      const p = parseMark(pr.pj); const v = p.state === 'ok' ? p.v : p.state === 'absent' ? 0 : null;
+      if (v == null || !(cfg.pjRaw > 0)) return { total: null };
+      const c1 = R(v / cfg.pjRaw * cfg.a1Max);
+      return { total: c1, c1, c2: 0, p1: v / cfg.pjRaw, p2: 0, label: 'Project', show: `${v}/${cfg.pjRaw}` };
+    }
+    const a = parseMark(pr.a1), b = parseMark(pr.a2);
+    const va = a.state === 'ok' ? a.v : a.state === 'absent' ? 0 : null, vb = b.state === 'ok' ? b.v : b.state === 'absent' ? 0 : null;
+    if (va == null || vb == null || !(cfg.a1Raw > 0) || !(cfg.a2Raw > 0)) return { total: null };
+    const c1 = R(va / cfg.a1Raw * cfg.a1Max), c2 = R(vb / cfg.a2Raw * cfg.a2Max);
+    return { total: fix(c1 + c2), c1, c2, p1: va / cfg.a1Raw, p2: vb / cfg.a2Raw, label: 'Assignments', show: `${va}/${cfg.a1Raw} + ${vb}/${cfg.a2Raw}` };
   }
 
   // ov: {att, a1, a2, s1, s2 (raw marks)}
@@ -1069,7 +1094,7 @@ const Core = (() => {
         let use = { s1: P.s1.state === 'ok' ? P.s1.v : null, s2: P.s2.state === 'ok' ? P.s2.v : null };
         const locked = ov.s1 != null || ov.s2 != null;
         if (mode !== 'asis' && !locked && isNum(st.ktu) && r.att != null) {
-          const d = deriveSeries(st.ktu, r.att, P, cfg, mode, R);
+          const d = deriveSeries(st.ktu, r.att, P, cfg, mode, R, pastedAsg(pr, cfg, R).total);
           if (d) { use = d.vals; r.derived = d.which; r.notes.push(d.note); r.pasted = { s1: pr.s1, s2: pr.s2 }; }
         }
         ['s1', 's2'].forEach(k => {
@@ -1082,8 +1107,24 @@ const Core = (() => {
     }
     if (need.length || err.length) { r.flags = [...need, ...err]; r.status = err.length ? 'invalid' : 'missing'; return r; }
     r.asg = R(st.ktu - r.att - r.s1c - r.s2c);
-    if (ov.a1 != null) r.a1 = +ov.a1; else r.a1 = R(r.asg * splitPct(cfg));
-    if (ov.a2 != null) r.a2 = +ov.a2; else r.a2 = fix(r.asg - r.a1);
+    const PA = pastedAsg(pr, cfg, R), mode = cfg.seriesMode || 'reconcile';
+    r.asgPasted = PA.total != null ? PA : null;
+    if (ov.a1 == null && ov.a2 == null && PA.total != null) {
+      if (mode === 'asis' || Math.abs(PA.total - r.asg) <= 0.005) { r.a1 = PA.c1; r.a2 = PA.c2; r.asgActual = true; }
+      else if (r.asg >= 0 && r.asg <= fix(cfg.a1Max + cfg.a2Max) + 1e-9) {
+        if (cfg.pbl || !(cfg.a2Max > 0)) { r.a1 = r.asg; r.a2 = 0; }
+        else {
+          const w1 = cfg.a1Max * Math.max(PA.p1, 0.05), w2 = cfg.a2Max * Math.max(PA.p2, 0.05);
+          r.a1 = R(r.asg * w1 / (w1 + w2)); if (r.a1 > cfg.a1Max) r.a1 = cfg.a1Max;
+          r.a2 = fix(r.asg - r.a1); if (r.a2 > cfg.a2Max) { r.a2 = cfg.a2Max; r.a1 = fix(r.asg - r.a2); }
+        }
+        r.notes.push(`${PA.label} ${PA.show} → ${cfg.pbl ? r.a1 : r.a1 + ' + ' + r.a2} (to match KTU mark)`);
+      }
+    }
+    if (r.a1 == null) { if (ov.a1 != null) r.a1 = +ov.a1; else r.a1 = R(r.asg * splitPct(cfg)); }
+    if (r.a2 == null) { if (ov.a2 != null) r.a2 = +ov.a2; else r.a2 = fix(r.asg - r.a1); }
+    if (ov.a1 != null) r.a1 = +ov.a1;
+    if (ov.a2 != null) r.a2 = +ov.a2; else if (ov.a1 != null) r.a2 = fix(r.asg - r.a1);
     const asgTot = fix(r.a1 + r.a2);
     r.asgTotal = asgTot;
     r.total = fix(r.att + r.a1 + r.a2 + r.s1c + r.s2c);
@@ -1111,7 +1152,7 @@ const Core = (() => {
     return { n: v.length, avg: v.reduce((a, b) => a + b, 0) / v.length, min: Math.min(...v), max: Math.max(...v) };
   }
 
-  const api = { deriveSeries, REG_RE, REG_FIND, norm, compact, normReg, parseKtuPages, parseKtuText, validateStudents, parseMark, splitClipboard, detectColumns, rowsToRecords, validatePaste, similarity, matchStudents, DEFAULT_CFG, rounder, splitPct, configCheck, compute, stats, fix };
+  const api = { pastedAsg, deriveSeries, REG_RE, REG_FIND, norm, compact, normReg, parseKtuPages, parseKtuText, validateStudents, parseMark, splitClipboard, detectColumns, rowsToRecords, validatePaste, similarity, matchStudents, DEFAULT_CFG, rounder, splitPct, configCheck, compute, stats, fix };
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })();
@@ -1461,8 +1502,26 @@ const SCHEMES = {
 };
 const schemeOf = () => SCHEMES[S.scheme] || SCHEMES['2024'];
 const userDefaults = (sc = '2024') => ({ ...C.DEFAULT_CFG, ...SCHEMES[sc].comps, ...LS.get(SCHEMES[sc].key, {}) });
-const blankRow = () => ({ name: '', reg: '', s1: '', s2: '' });
-const isBlankRow = r => !r.name && !r.reg && !r.s1 && !r.s2;
+const blankRow = () => ({ name: '', reg: '', s1: '', s2: '', a1: '', a2: '', pj: '' });
+const isBlankRow = r => !r.name && !r.reg && !r.s1 && !r.s2 && !r.a1 && !r.a2 && !r.pj;
+const asgLab = c => c.pbl ? 'Project' : 'Assignment Total';
+function schemeLine(c) { return (c.pbl ? [['Attendance', c.attMax], ['Project', c.a1Max], ['Series 1', c.s1W], ['Series 2', c.s2W]] : [['Attendance', c.attMax], [c.a1Label, c.a1Max], [c.a2Label, c.a2Max], ['Series 1', c.s1W], ['Series 2', c.s2W]]).map(([l, v]) => `${l} ${v}`).join(' + ') + ' = ' + c.finalMax; }
+function schemeShort(c) { return (c.pbl ? [c.attMax, c.a1Max, c.s1W, c.s2W] : [c.attMax, c.a1Max, c.a2Max, c.s1W, c.s2W]).join(' + ') + ' = ' + c.finalMax; }
+const PBL_COMPS = { finalMax: 60, attMax: 5, a1Max: 30, a2Max: 0, s1W: 12.5, s2W: 12.5, a1Label: 'Project', pbl: true };
+function courseCodeAny() { return S.meta.courseCode || ['s1', 's2'].map(k => (S.qp.papers[k].meta || {}).courseCode).find(Boolean) || ''; }
+function setPbl(on, auto) {
+  const c = S.cfg;
+  if (on) Object.assign(c, PBL_COMPS, { pjRaw: c.pjRaw || 30 });
+  else Object.assign(c, schemeOf().comps, { pbl: false, a1Label: 'Assignment 1', a2Label: 'Assignment 2' });
+  S.pblAuto = !!auto;
+  if (S.step === 2) renderStep2(); if (S.step === 3) renderStep3();
+  renderStepper(); touch();
+}
+function detectPbl() {
+  if (S.scheme !== '2024' || S.pblDecided || S.cfg.pbl) return;
+  const code = courseCodeAny();
+  if (/^PB/i.test(code)) { setPbl(true, true); toast(`PBL course detected from course code ${code} — Project (30) replaces the assignments. You can switch this off in Step 2.`, 'ok'); }
+}
 const blankMeta = () => ({ university: '', college: '', courseName: '', courseCode: '', branch: '', semester: '', academicYear: '', batch: '', program: '', degreeType: '', maxMarks: null, maxSource: '', maxNeedsConfirm: false });
 const blankPaper = () => ({ file: null, status: 'none', msg: '', qs: [], paperMax: null, notes: [], confirmed: false });
 const blankQp = () => ({ inc: 1, seed: Date.now().toString(36), papers: { s1: blankPaper(), s2: blankPaper() }, gen: null, genSig: null, view: 's1' });
@@ -1609,6 +1668,7 @@ async function handleFile(f) {
     S.students = res.students;
     S.maxConfirmed = !res.meta.maxNeedsConfirm;
     if (res.meta.maxMarks) applyFinalMax(res.meta.maxMarks, true);
+    detectPbl();
     pvPage = 1;
     renderStep1(); renderStepper();
     toast(`Extracted ${S.students.length} students from ${S.pages} page${S.pages > 1 ? 's' : ''}`, 'ok');
@@ -1743,9 +1803,16 @@ $('#to2').onclick = () => {
 };
 
 /* ================= STEP 2: paste grid ================= */
-const gcols = () => S.paste.withReg ? ['reg', 'name', 's1', 's2'] : ['name', 's1', 's2'];
-const GLAB = { name: 'Student Name', reg: 'Register Number', s1: 'Series Test 1', s2: 'Series Test 2' };
+const NUMF = () => S.cfg.pbl ? ['s1', 's2', 'pj'] : ['s1', 's2', 'a1', 'a2'];
+const gcols = () => [...(S.paste.withReg ? ['reg'] : []), 'name', ...NUMF()];
+const GLAB = { name: 'Student Name', reg: 'Register Number', s1: 'Series Test 1', s2: 'Series Test 2', a1: 'Assignment 1', a2: 'Assignment 2', pj: 'Project' };
+const GMAX = { s1: 's1Raw', s2: 's2Raw', a1: 'a1Raw', a2: 'a2Raw', pj: 'pjRaw' };
+const isNumCol = c => c in GMAX;
 function renderStep2() {
+  $('#asgMaxRow').dataset.k = '';
+  const pb = $('#pblBox'); pb.hidden = S.scheme !== '2024';
+  $('#pblChk').checked = !!S.cfg.pbl;
+  $('#pblInfo').textContent = S.cfg.pbl ? (S.pblAuto ? `Detected from course code ${courseCodeAny()} · Project /${S.cfg.a1Max} replaces Assignments 1 & 2` : `Project /${S.cfg.a1Max} replaces Assignments 1 & 2`) : (courseCodeAny() ? `Course ${courseCodeAny()} · Assignments 1 & 2` : 'Assignments 1 & 2');
   $('#qpCards').innerHTML = ['s1', 's2'].map(sk => `<div class="card pad qpc" id="qp_${sk}"></div>`).join('');
   ['s1', 's2'].forEach(renderPaper);
   $('#withReg').checked = S.paste.withReg;
@@ -1754,11 +1821,26 @@ function renderStep2() {
 }
 function renderGrid() {
   const cols = gcols();
-  $('#pgrid').innerHTML = `<table class="dt"><thead><tr><th class="n">Sl. No.</th>${cols.map(c => `<th class="${c[0] === 's' && c !== 'name' ? 'n' : ''}">${GLAB[c]}${c === 's1' ? ' /' + S.cfg.s1Raw : c === 's2' ? ' /' + S.cfg.s2Raw : ''}</th>`).join('')}<th>Check</th><th></th></tr></thead><tbody>${S.paste.rows.map((r, i) => `<tr data-r="${i}"><td class="idx">${i + 1}</td>${cols.map((c, j) => `<td style="${c === 'name' ? 'min-width:240px' : c === 'reg' ? 'min-width:150px' : 'width:130px'}"><input class="ci ${c === 's1' || c === 's2' ? 'n' : ''}" data-r="${i}" data-c="${j}" data-k="${c}" value="${esc(r[c])}" aria-label="${GLAB[c]} row ${i + 1}" ${c === 's1' || c === 's2' ? 'inputmode="decimal"' : ''} autocomplete="off"></td>`).join('')}<td class="iss" data-st style="min-width:160px"></td><td><button class="btn sm ghost" data-delrow="${i}" aria-label="Delete row ${i + 1}" tabindex="-1">${ic('trash')}</button></td></tr>`).join('')}</tbody></table>`;
+  $('#pgrid').innerHTML = `<table class="dt"><thead><tr><th class="n">Sl. No.</th>${cols.map(c => `<th class="${isNumCol(c) ? 'n' : ''}" data-gh="${c}">${GLAB[c]}${isNumCol(c) ? ' /' + S.cfg[GMAX[c]] : ''}</th>`).join('')}<th>Check</th><th></th></tr></thead><tbody>${S.paste.rows.map((r, i) => `<tr data-r="${i}"><td class="idx">${i + 1}</td>${cols.map((c, j) => `<td style="${c === 'name' ? 'min-width:240px' : c === 'reg' ? 'min-width:150px' : 'width:112px'}"><input class="ci ${isNumCol(c) ? 'n' : ''}" data-r="${i}" data-c="${j}" data-k="${c}" value="${esc(r[c])}" aria-label="${GLAB[c]} row ${i + 1}" ${isNumCol(c) ? 'inputmode="decimal"' : ''} autocomplete="off"></td>`).join('')}<td class="iss" data-st style="min-width:160px"></td><td><button class="btn sm ghost" data-delrow="${i}" aria-label="Delete row ${i + 1}" tabindex="-1">${ic('trash')}</button></td></tr>`).join('')}</tbody></table>`;
   updateGridStatus();
 }
+function renderMaxCards() {
+  const box = $('#asgMaxRow'); if (!box) return;
+  const want = S.cfg.pbl ? 'pj' : 'a';
+  if (box.dataset.k === want) return; box.dataset.k = want;
+  box.innerHTML = S.cfg.pbl ? `<div class="maxcard"><label for="pjRaw">Project Maximum Marks<small>Marks the project was evaluated for</small></label><input class="in" id="pjRaw" data-rawmax="pjRaw" type="number" min="1" step="0.5" inputmode="decimal" value="${S.cfg.pjRaw}"></div>`
+    : `<div class="maxcard"><label for="a1RawB">Assignment 1 Maximum Marks<small>Marks it was graded out of</small></label><input class="in" id="a1RawB" data-rawmax="a1Raw" type="number" min="1" step="0.5" inputmode="decimal" value="${S.cfg.a1Raw}"></div><div class="maxcard"><label for="a2RawB">Assignment 2 Maximum Marks<small>Marks it was graded out of</small></label><input class="in" id="a2RawB" data-rawmax="a2Raw" type="number" min="1" step="0.5" inputmode="decimal" value="${S.cfg.a2Raw}"></div>`;
+}
+document.addEventListener('input', e => {
+  const i = e.target.closest('[data-rawmax]'); if (!i) return;
+  const v = numOrNull(i.value); if (!(v > 0)) return;
+  S.cfg[i.dataset.rawmax] = v;
+  const k = Object.keys(GMAX).find(k => GMAX[k] === i.dataset.rawmax); const th = $(`#pgrid th[data-gh="${k}"]`); if (th) th.textContent = GLAB[k] + ' /' + v;
+  updateGridStatus(); touch();
+});
 function updateGridStatus() {
   const v = C.validatePaste(S.paste.rows.map(r => ({ ...r, reg: S.paste.withReg ? r.reg : '' })), S.cfg);
+  renderMaxCards();
   $$('#pgrid tbody tr').forEach(tr => {
     const i = +tr.dataset.r, res = v.res[i]; if (!res) return;
     const td = $('[data-st]', tr);
@@ -1767,7 +1849,7 @@ function updateGridStatus() {
     $$('input[data-k]', tr).forEach(inp => {
       const k = inp.dataset.k; let cls = '';
       if (!res.blank) {
-        const lab = k === 's1' ? 'Series 1' : k === 's2' ? 'Series 2' : '';
+        const lab = { s1: 'Series 1', s2: 'Series 2', a1: 'Assignment 1', a2: 'Assignment 2', pj: 'Project' }[k] || '';
         if (lab && res.issues.some(x => x.startsWith(lab) && /exceeds|not a number/.test(x))) cls = 'bad';
         else if (lab && res.issues.some(x => x.startsWith(lab))) cls = 'warn';
         if (k === 'name' && res.issues.includes('Name missing')) cls = 'bad';
@@ -1790,13 +1872,14 @@ function renderPasteNotes() {
   if (raw && det && (det.extra || det.map.name == null || det.map.s1 == null || det.map.s2 == null)) {
     const sample = c => { const r = (det.header ? raw.slice(1) : raw).find(r => String(r[c] ?? '').trim()); return r ? String(r[c]).slice(0, 18) : ''; };
     const opts = (sel, none) => `${none ? '<option value="">— none —</option>' : ''}${Array.from({ length: det.ncols }, (_, c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>Column ${c + 1}${det.headerCells && det.headerCells[c] ? ' · ' + esc(det.headerCells[c]) : ''} (${esc(sample(c))})</option>`).join('')}`;
-    h += `<div class="note" style="margin-bottom:8px">${ic('info')}<div style="flex:1"><b>Column mapping</b> <span class="muted">— check which pasted column holds each field.</span><div class="mapbar"><div><label class="f">Student name</label><select class="in" id="mapName">${opts(det.map.name)}</select></div><div><label class="f">Register number</label><select class="in" id="mapReg">${opts(det.map.reg, true)}</select></div><div><label class="f">Series Test 1</label><select class="in" id="mapS1">${opts(det.map.s1)}</select></div><div><label class="f">Series Test 2</label><select class="in" id="mapS2">${opts(det.map.s2)}</select></div><button class="btn sm pri" id="mapApply">Apply mapping</button></div></div></div>`;
+    h += `<div class="note" style="margin-bottom:8px">${ic('info')}<div style="flex:1"><b>Column mapping</b> <span class="muted">— check which pasted column holds each field.</span><div class="mapbar"><div><label class="f">Student name</label><select class="in" id="mapName">${opts(det.map.name)}</select></div><div><label class="f">Register number</label><select class="in" id="mapReg">${opts(det.map.reg, true)}</select></div><div><label class="f">Series Test 1</label><select class="in" id="mapS1">${opts(det.map.s1)}</select></div><div><label class="f">Series Test 2</label><select class="in" id="mapS2">${opts(det.map.s2)}</select></div>${NUMF().filter(k => !/^s/.test(k)).map(k => `<div><label class="f">${GLAB[k]}</label><select class="in" id="map_${k}">${opts(det.map[k], true)}</select></div>`).join('')}<button class="btn sm pri" id="mapApply">Apply mapping</button></div></div></div>`;
   }
   $('#pasteNotes').innerHTML = h;
   const ap = $('#mapApply');
   if (ap) ap.onclick = () => {
     const g = id => { const v = $(id).value; return v === '' ? undefined : +v; };
     const map = { name: g('#mapName'), reg: g('#mapReg'), s1: g('#mapS1'), s2: g('#mapS2') };
+    NUMF().filter(k => !/^s/.test(k)).forEach(k => { const el = $('#map_' + k); if (el) map[k] = g('#map_' + k); });
     if (map.name == null || map.s1 == null || map.s2 == null) { toast('Choose columns for name, Series 1 and Series 2.', 'bad'); return; }
     applyPaste(S.paste.lastRaw, { ...S.paste.lastDet, map, notes: [] }, 'replace', true);
   };
@@ -1810,7 +1893,7 @@ $('#pgrid').addEventListener('paste', async e => {
   e.preventDefault();
   const r0 = +t.dataset.r, c0 = +t.dataset.c;
   const empty = filledPaste().length === 0;
-  const det = C.detectColumns(rows);
+  const det = C.detectColumns(rows, NUMF());
   const blockLike = det.map.name != null && det.map.s1 != null && det.map.s2 != null && rows.length > 1;
   if (empty || (blockLike && r0 === 0 && c0 === 0)) {
     let mode = 'replace';
@@ -1873,6 +1956,7 @@ $('#clearRows').onclick = async () => {
   S.paste.rows = Array.from({ length: 12 }, blankRow); S.paste.notes = []; S.paste.lastRaw = null; S.paste.lastDet = null; S.match = { manual: {}, confirmed: [], rejected: [] };
   renderGrid(); renderPasteNotes(); touch();
 };
+$('#pblChk').onchange = e => { S.pblDecided = true; setPbl(e.target.checked, false); toast(e.target.checked ? 'PBL course: Project replaces Assignments 1 & 2' : 'Regular course: Assignments 1 & 2'); };
 $('#withReg').onchange = e => {
   S.paste.withReg = e.target.checked;
   if (!S.paste.withReg && S.paste.rows.some(r => r.reg)) S.paste.notes = [{ kind: '', html: 'Register number column hidden. The values are kept and will come back if you switch it on again; they are not used for matching while hidden.' }];
@@ -1889,8 +1973,9 @@ $('#to3').onclick = () => {
 
 /* ================= STEP 3: configuration ================= */
 const COMP = [['attMax', 'Attendance', 'var(--brand)'], ['a1Max', 'a1Label', '#0ea5a4'], ['a2Max', 'a2Label', '#14b8a6'], ['s1W', 'Series Test 1 weightage', '#f59e0b'], ['s2W', 'Series Test 2 weightage', '#f97316']];
+const compList = c => COMP.filter(([k]) => !(c.pbl && k === 'a2Max'));
 function compTableHtml(c, prefix = '') {
-  return COMP.map(([k, l, col]) => `<tr><td><div class="row" style="gap:10px;flex-wrap:nowrap"><i style="width:10px;height:10px;border-radius:3px;background:${col};flex:none"></i>${l.endsWith('Label') ? `<input class="lbl" data-${prefix}lbl="${l}" value="${esc(c[l])}" aria-label="Component name">` : `<span style="font-weight:600">${l}</span>`}</div></td><td><input class="in" type="number" min="0" step="0.25" data-${prefix}c="${k}" value="${c[k]}" aria-label="${esc(l.endsWith('Label') ? c[l] : l)} maximum"></td></tr>`).join('');
+  return compList(c).map(([k, l, col]) => `<tr><td><div class="row" style="gap:10px;flex-wrap:nowrap"><i style="width:10px;height:10px;border-radius:3px;background:${col};flex:none"></i>${l.endsWith('Label') ? `<input class="lbl" data-${prefix}lbl="${l}" value="${esc(c[l])}" aria-label="Component name">` : `<span style="font-weight:600">${l}</span>`}</div></td><td><input class="in" type="number" min="0" step="0.25" data-${prefix}c="${k}" value="${c[k]}" aria-label="${esc(l.endsWith('Label') ? c[l] : l)} maximum"></td></tr>`).join('');
 }
 function renderStep3() {
   const c = S.cfg;
@@ -1898,6 +1983,7 @@ function renderStep3() {
   $('#compTable').innerHTML = compTableHtml(c);
   $('#cS1Raw').value = c.s1Raw; $('#cS2Raw').value = c.s2Raw; $('#a1Raw').value = c.a1Raw; $('#a2Raw').value = c.a2Raw;
   $('#decimals').value = c.decimals; $('#rounding').value = c.rounding; $('#customPct').value = c.customPct;
+  $('#distCard').hidden = !!c.pbl;
   $$('#smode input').forEach(i => { i.checked = i.value === (c.seriesMode || 'reconcile'); i.onchange = () => { c.seriesMode = i.value; touch(); }; });
   $$('#compTable [data-c]').forEach(i => i.oninput = () => { const v = numOrNull(i.value); c[i.dataset.c] = v == null ? NaN : v; updateCfgUI(); touch(); });
   $$('#compTable [data-lbl]').forEach(i => i.oninput = () => { c[i.dataset.lbl] = i.value || (i.dataset.lbl === 'a1Label' ? 'Assignment 1' : 'Assignment 2'); touch(); });
@@ -1914,8 +2000,8 @@ function updateCfgUI() {
   $('#customPctBox').hidden = c.dist !== 'custom';
   $('#pctLbl').textContent = `${c.customPct}% / ${100 - c.customPct}%`;
   const sum = chk.sum, ok = chk.ok;
-  const seg = COMP.map(([k, , col]) => `<i style="width:${Math.max(0, (c[k] || 0) / Math.max(sum, c.finalMax) * 100)}%;background:${col}"></i>`).join('');
-  $('#sumbar').innerHTML = `<div class="row" style="justify-content:space-between"><span class="small muted">Total of components</span><span class="big-total" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${isFinite(sum) ? +sum.toFixed(4) : '—'} <span style="font-size:15px;color:var(--faint)">/ ${c.finalMax}</span></span></div><div class="meter">${seg}</div><div class="legend">${COMP.map(([k, l, col]) => `<span><i style="background:${col}"></i>${esc(l.endsWith('Label') ? c[l] : l.replace(' weightage', ''))} ${isFinite(c[k]) ? c[k] : '?'}</span>`).join('')}</div>${ok ? `<div class="note ok" style="margin-top:12px">${ic('check')}<span>Components add up to the final internal maximum.</span></div>` : `<div class="note bad" style="margin-top:12px">${ic('alert')}<span>${chk.errs.length ? 'Every maximum must be a positive number.' : `The components add up to <b>${+sum.toFixed(4)}</b>, but the final internal maximum is <b>${c.finalMax}</b>. Adjust the components (difference ${+(c.finalMax - sum).toFixed(4)}).`}</span></div>`}`;
+  const seg = compList(c).map(([k, , col]) => `<i style="width:${Math.max(0, (c[k] || 0) / Math.max(sum, c.finalMax) * 100)}%;background:${col}"></i>`).join('');
+  $('#sumbar').innerHTML = `<div class="row" style="justify-content:space-between"><span class="small muted">Total of components</span><span class="big-total" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${isFinite(sum) ? +sum.toFixed(4) : '—'} <span style="font-size:15px;color:var(--faint)">/ ${c.finalMax}</span></span></div><div class="meter">${seg}</div><div class="legend">${compList(c).map(([k, l, col]) => `<span><i style="background:${col}"></i>${esc(l.endsWith('Label') ? c[l] : l.replace(' weightage', ''))} ${isFinite(c[k]) ? c[k] : '?'}</span>`).join('')}</div>${ok ? `<div class="note ok" style="margin-top:12px">${ic('check')}<span>Components add up to the final internal maximum.</span></div>` : `<div class="note bad" style="margin-top:12px">${ic('alert')}<span>${chk.errs.length ? 'Every maximum must be a positive number.' : `The components add up to <b>${+sum.toFixed(4)}</b>, but the final internal maximum is <b>${c.finalMax}</b>. Adjust the components (difference ${+(c.finalMax - sum).toFixed(4)}).`}</span></div>`}`;
   const n = c.finalMax;
   let sn = '';
   const D0 = schemeOf().comps;
@@ -1934,10 +2020,11 @@ $('#quick').addEventListener('click', e => {
   const q = b.dataset.q, c = S.cfg, d = schemeOf().comps;
   if (q === 'custom') { $('#finalMax').focus(); $('#finalMax').select(); return; }
   c.finalMax = +q;
-  if (+q === d.finalMax) Object.assign(c, d);
+  if (+q === d.finalMax) Object.assign(c, d, { pbl: false, a1Label: 'Assignment 1' });
+  if (+q === 60 && S.scheme === '2024') Object.assign(c, PBL_COMPS);
   renderStep3(); touch();
 });
-$('#resetCfg').onclick = () => { Object.assign(S.cfg, schemeOf().comps, { a1Label: 'Assignment 1', a2Label: 'Assignment 2', dist: 'equal', customPct: 50 }); renderStep3(); touch(); toast(schemeOf().name + ' defaults restored'); };
+$('#resetCfg').onclick = () => { Object.assign(S.cfg, schemeOf().comps, { a1Label: 'Assignment 1', a2Label: 'Assignment 2', dist: 'equal', customPct: 50 }, S.cfg.pbl ? PBL_COMPS : {}); renderStep3(); touch(); toast(schemeOf().name + ' defaults restored'); };
 $$('#distSeg button').forEach(b => b.onclick = () => { S.cfg.dist = b.dataset.d; updateCfgUI(); touch(); });
 $('#customPct').oninput = e => { S.cfg.customPct = +e.target.value; updateCfgUI(); touch(); };
 [['cS1Raw', 's1Raw'], ['cS2Raw', 's2Raw'], ['a1Raw', 'a1Raw'], ['a2Raw', 'a2Raw']].forEach(([id, k]) => $('#' + id).oninput = e => { const v = numOrNull(e.target.value); if (v > 0) { S.cfg[k] = v; updateCfgUI(); touch(); } });
@@ -2013,7 +2100,7 @@ const STATUS = { provisional: ['Provisional', 'warn'], verified: ['Verified', 'o
 function renderResults() {
   const { rows } = computeRows(); const c = S.cfg, m = S.meta;
   $('#rTitle').textContent = (m.courseCode ? m.courseCode + ' · ' : '') + (m.courseName || 'Student-wise CIE marks');
-  $('#rCourse').innerHTML = [m.college, m.branch, m.semester && 'Semester ' + m.semester, m.batch && 'Batch ' + m.batch, m.academicYear && 'AY ' + m.academicYear].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('') + `<span class="chip brand">${esc(schemeOf().name)} · ${c.attMax} + ${c.a1Max} + ${c.a2Max} + ${c.s1W} + ${c.s2W} = ${c.finalMax}</span>`;
+  $('#rCourse').innerHTML = [m.college, m.branch, m.semester && 'Semester ' + m.semester, m.batch && 'Batch ' + m.batch, m.academicYear && 'AY ' + m.academicYear].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('') + `<span class="chip brand">${esc(schemeOf().name)}${c.pbl ? ' · PBL' : ''} · ${schemeShort(c)}</span>`;
   const calc = rows.filter(x => x.r.total != null);
   const st = k => C.stats(calc.map(x => x.r[k]));
   const ktuS = C.stats(rows.map(x => x.st.ktu)), attP = C.stats(rows.map(x => x.st.attendance));
@@ -2025,7 +2112,7 @@ function renderResults() {
     ['Total students', rows.length, '', `${calc.length} calculated`],
     ['Average KTU internal', avg(ktuS), '/' + c.finalMax, ktuS.n ? `range ${fk(ktuS.min)}–${fk(ktuS.max)}` : ''],
     ['Average attendance', attP.avg == null ? '—' : attP.avg.toFixed(1), '%', `${rows.filter(x => x.st.attendance != null && x.st.attendance < 75).length} below 75%`],
-    ['Average assignment', avg(asgS), '/' + (c.a1Max + c.a2Max), 'derived, provisional'],
+    [c.pbl ? 'Average project' : 'Average assignment', avg(asgS), '/' + (c.a1Max + c.a2Max), calc.some(x => x.r.asgPasted) ? 'from entered marks' : 'derived, provisional'],
     ['Average Series 1', avg(st('s1c')), '/' + c.s1W, calc.length ? `raw avg ${avg(C.stats(calc.map(x => x.r.s1raw)), 1)} / ${c.s1Raw}` : ''],
     ['Average Series 2', avg(st('s2c')), '/' + c.s2W, calc.length ? `raw avg ${avg(C.stats(calc.map(x => x.r.s2raw)), 1)} / ${c.s2Raw}` : ''],
     ['Verified records', ver, '/' + (ver + prov), prov ? `${prov} provisional` : 'all valid rows verified', 'ok'],
@@ -2056,7 +2143,7 @@ function renderCharts(rows, calc) {
   $('#charts').innerHTML =
     colChart('Internal marks distribution', `KTU marks out of ${F}`, kl, bins(rows.map(x => x.st.ktu), pe, kl)) +
     colChart('Attendance distribution', 'Attendance %', ['<75', '75–80', '80–85', '85–90', '90–95', '95–100'], bins(rows.map(x => x.st.attendance), [75, 80, 85, 90, 95], [1, 2, 3, 4, 5, 6])) +
-    colChart('Assignment performance', `Derived assignment total of ${amax}`, ['<0', '0–25%', '25–50%', '50–75%', '75–100%', '>' + amax], bins(calc.map(x => x.r.asgTotal < 0 ? -1 : x.r.asgTotal > amax + 1e-9 ? 9 : x.r.asgTotal / amax), [0, 0.25, 0.5, 0.75, 1.0000001], [1, 2, 3, 4, 5, 6])) +
+    colChart(c.pbl ? 'Project performance' : 'Assignment performance', `${c.pbl ? 'Project' : 'Assignment total'} out of ${amax}`, ['<0', '0–25%', '25–50%', '50–75%', '75–100%', '>' + amax], bins(calc.map(x => x.r.asgTotal < 0 ? -1 : x.r.asgTotal > amax + 1e-9 ? 9 : x.r.asgTotal / amax), [0, 0.25, 0.5, 0.75, 1.0000001], [1, 2, 3, 4, 5, 6])) +
     colChart('Series 1 vs Series 2', s1a == null ? 'Converted marks' : `Avg ${s1a.toFixed(2)} vs ${s2a.toFixed(2)} of ${c.s1W}/${c.s2W} · dark = S1`, ['<40%', '40–60%', '60–80%', '80–100%'], s1, s2);
 }
 const FILTERS = [['all', 'All'], ['provisional', 'Provisional'], ['verified', 'Verified'], ['invalid', 'Needs review'], ['missing', 'Needs data'], ['edited', 'Edited']];
@@ -2066,7 +2153,7 @@ function renderFilters(rows) {
 }
 function tcols() {
   const c = S.cfg;
-  return [['sl', 'Sl. No.', '', 1], ['name', 'Student Name'], ['reg', 'Register Number'], ['ktu', 'KTU Mark', c.finalMax, 1], ['att', 'Attendance', c.attMax, 1], ['a1', c.a1Label, c.a1Max, 1], ['a2', c.a2Label, c.a2Max, 1], ['asg', 'Assignment Total', c.a1Max + c.a2Max, 1], ['s1', 'Series 1', c.s1W, 1], ['s2', 'Series 2', c.s2W, 1], ['tot', 'Calculated Total', c.finalMax, 1], ['status', 'Status'], ['act', 'Verified']];
+  return [['sl', 'Sl. No.', '', 1], ['name', 'Student Name'], ['reg', 'Register Number'], ['ktu', 'KTU Mark', c.finalMax, 1], ['att', 'Attendance', c.attMax, 1], ...(c.pbl ? [['a1', 'Project', c.a1Max, 1]] : [['a1', c.a1Label, c.a1Max, 1], ['a2', c.a2Label, c.a2Max, 1], ['asg', 'Assignment Total', c.a1Max + c.a2Max, 1]]), ['s1', 'Series 1', c.s1W, 1], ['s2', 'Series 2', c.s2W, 1], ['tot', 'Calculated Total', c.finalMax, 1], ['status', 'Status'], ['act', 'Verified']];
 }
 const sortVal = (x, k) => ({ sl: x.sl, name: x.st.name, reg: x.st.reg, ktu: x.st.ktu, att: x.r.att, a1: x.r.a1, a2: x.r.a2, asg: x.r.asgTotal, s1: x.r.s1c, s2: x.r.s2c, tot: x.r.total, status: x.status })[k];
 function renderTable(rows) {
@@ -2091,14 +2178,15 @@ function rowHtml(x) {
   const fl = r.flags.join(' ');
   const flag = re => status === 'invalid' && re.test(fl) ? 'flag' : '';
   const flagL = lab => status === 'invalid' && r.flags.some(f => f.startsWith(lab) || /assignment balance/i.test(f)) ? 'flag' : '';
-  const prov = status === 'provisional' ? 'prov' : '';
+  const prov = status === 'provisional' && !r.asgActual ? 'prov' : '';
   const editC = (k, v, extra = '') => `<td class="n ${extra} ${ov[k] != null ? 'edited' : ''}"><input class="ci n" data-ed="${k}" data-pid="${st.id}" value="${f2(v)}" inputmode="decimal" aria-label="${k} for ${esc(st.name)}"></td>`;
   const [sl, sc] = STATUS[status];
   const nameNote = !r.flags.length && r.notes && r.notes.length ? `<small class="dv">${esc(r.notes.join('; '))}</small>` : r.flags.length ? `<small class="${status === 'missing' ? 'mi' : ''}">${esc(r.flags[0])}${r.flags.length > 1 ? ` (+${r.flags.length - 1})` : ''}</small>` : '';
   return `<tr class="r-${status}" data-pid="${st.id}"><td class="n muted">${x.sl}</td><td class="nm" title="${esc(r.flags.join('\n'))}">${esc(st.name)}${nameNote}</td><td>${esc(st.reg)}</td><td class="n ktu">${fk(st.ktu)}</td>`
     + (r.att != null && can ? editC('att', r.att) : `<td class="n">${f2(r.att)}</td>`)
-    + (can ? editC('a1', r.a1, `${prov} ${flagL(S.cfg.a1Label)}`) + editC('a2', r.a2, `${prov} ${flagL(S.cfg.a2Label)}`) : '<td class="n">—</td><td class="n">—</td>')
-    + `<td class="n ${prov} ${flag(/assignment|Assignment/)}">${f2(r.asgTotal)}</td><td class="n ${flag(/Series 1/)} ${r.derived && r.derived.s1 ? 'dv' : ''}" title="${r.s1raw != null ? 'Raw ' + r.s1raw + ' / ' + S.cfg.s1Raw : ''}">${f2(r.s1c)}</td><td class="n ${flag(/Series 2/)} ${r.derived && r.derived.s2 ? 'dv' : ''}" title="${r.s2raw != null ? 'Raw ' + r.s2raw + ' / ' + S.cfg.s2Raw : ''}">${f2(r.s2c)}</td><td class="n tot ${r.diff ? 'diff flag' : ''}">${f2(r.total)}${r.diff ? `<small style="display:block;font-size:10.5px">${r.diff > 0 ? '+' : ''}${r.diff}</small>` : ''}</td>`
+    + (S.cfg.pbl ? (can ? editC('a1', r.a1, `${prov} ${flagL('Project')}`) : '<td class="n">—</td>')
+      : (can ? editC('a1', r.a1, `${prov} ${flagL(S.cfg.a1Label)}`) + editC('a2', r.a2, `${prov} ${flagL(S.cfg.a2Label)}`) : '<td class="n">—</td><td class="n">—</td>') + `<td class="n ${prov} ${flag(/assignment|Assignment/)}">${f2(r.asgTotal)}</td>`)
+    + `<td class="n ${flag(/Series 1/)} ${r.derived && r.derived.s1 ? 'dv' : ''}" title="${r.s1raw != null ? 'Raw ' + r.s1raw + ' / ' + S.cfg.s1Raw : ''}">${f2(r.s1c)}</td><td class="n ${flag(/Series 2/)} ${r.derived && r.derived.s2 ? 'dv' : ''}" title="${r.s2raw != null ? 'Raw ' + r.s2raw + ' / ' + S.cfg.s2Raw : ''}">${f2(r.s2c)}</td><td class="n tot ${r.diff ? 'diff flag' : ''}">${f2(r.total)}${r.diff ? `<small style="display:block;font-size:10.5px">${r.diff > 0 ? '+' : ''}${r.diff}</small>` : ''}</td>`
     + `<td><span class="chip ${sc}"><span class="dot"></span>${sl}</span></td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" class="vchk" data-ver="${st.id}" ${status === 'verified' ? 'checked' : ''} ${status === 'provisional' || status === 'verified' ? '' : 'disabled'} aria-label="Verified ${esc(st.name)}" title="${status === 'provisional' || status === 'verified' ? 'Mark as verified' : 'Fix the issues before verifying'}"><button class="btn sm ghost" data-edit="${st.id}" aria-label="Edit ${esc(st.name)}">${ic('edit')}</button></div></td></tr>`;
 }
 $('#rt').addEventListener('click', e => {
@@ -2142,33 +2230,35 @@ function openEdit(pid) {
       ${fld('eS1', `Series 1 mark /${c.s1Raw}`, ov0.s1 ?? '', pr ? pr.s1 : '', 'Blank = pasted mark')}
       ${fld('eS2', `Series 2 mark /${c.s2Raw}`, ov0.s2 ?? '', pr ? pr.s2 : '', 'Blank = pasted mark')}
       <div></div>
-      ${fld('eA1', `${esc(c.a1Label)} /${c.a1Max}`, ov0.a1 ?? '', '', 'Blank = derived split')}
-      ${fld('eA2', `${esc(c.a2Label)} /${c.a2Max}`, ov0.a2 ?? '', '', 'Blank = remaining balance')}
+      ${fld('eA1', `${esc(c.pbl ? 'Project' : c.a1Label)} /${c.a1Max}`, ov0.a1 ?? '', '', c.pbl ? 'Blank = from KTU mark' : 'Blank = derived split')}
+      ${c.pbl ? '<div></div>' : fld('eA2', `${esc(c.a2Label)} /${c.a2Max}`, ov0.a2 ?? '', '', 'Blank = remaining balance')}
       <div></div>
     </div>
-    <details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:600">Enter assignment marks on the original scale (${c.a1Raw} + ${c.a2Raw})</summary>
+    ${c.pbl ? '' : `<details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:600">Enter assignment marks on the original scale (${c.a1Raw} + ${c.a2Raw})</summary>
       <div class="eg" style="margin-top:10px">${fld('eR1', `Assignment 1 raw /${c.a1Raw}`, '', '')}${fld('eR2', `Assignment 2 raw /${c.a2Raw}`, '', '')}<div style="align-self:end"><button class="btn sm" id="eConv">Convert</button></div></div>
-      <p class="small muted" id="eConvInfo" style="margin:6px 0 0">Converted total = (A1 + A2) ÷ (${c.a1Raw} + ${c.a2Raw}) × ${c.a1Max + c.a2Max}</p></details>
+      <p class="small muted" id="eConvInfo" style="margin:6px 0 0">Converted total = (A1 + A2) ÷ (${c.a1Raw} + ${c.a2Raw}) × ${c.a1Max + c.a2Max}</p></details>`}
     <div class="preview" id="ePrev"></div>
     <div id="eFlags" style="margin-top:10px"></div>
   </div>
   <footer><button class="btn ghost" id="eReset">Reset to calculated</button><span class="grow"></span><button class="btn" data-close>Cancel</button><button class="btn" id="eSave">Save</button><button class="btn pri" id="eSaveV">${ic('check')}Save &amp; verify</button></footer>`, close => {
     const read = () => {
-      const o = {}; const g = id => numOrNull($('#' + id).value);
+      const o = {}; const g = id => { const el = $('#' + id); return el ? numOrNull(el.value) : null; };
       [['eAtt', 'att'], ['eS1', 's1'], ['eS2', 's2'], ['eA1', 'a1'], ['eA2', 'a2']].forEach(([id, k]) => { const v = g(id); if (v != null) o[k] = v; });
       return { o, attP: g('eAttP'), ktu: g('eKtu') };
     };
     const preview = () => {
       const { o, attP, ktu } = read();
       const r = C.compute({ ...st, attendance: attP, ktu }, pr || (o.s1 != null && o.s2 != null ? { s1: '', s2: '' } : null), c, o, pr ? x.m : (o.s1 != null && o.s2 != null ? { idx: 0, sure: true } : x.m));
-      $('#ePrev').innerHTML = [['Attendance', r.att], [c.a1Label, r.a1], [c.a2Label, r.a2], ['Series 1', r.s1c], ['Series 2', r.s2c], ['Total', r.total]].map(([l, v]) => `<div><span>${esc(l)}</span><b>${f2(v)}</b></div>`).join('');
+      $('#ePrev').innerHTML = [['Attendance', r.att], ...(c.pbl ? [['Project', r.a1]] : [[c.a1Label, r.a1], [c.a2Label, r.a2]]), ['Series 1', r.s1c], ['Series 2', r.s2c], ['Total', r.total]].map(([l, v]) => `<div><span>${esc(l)}</span><b>${f2(v)}</b></div>`).join('');
       $('#eFlags').innerHTML = r.flags.length ? `<div class="note ${r.status === 'invalid' ? 'bad' : 'warn'}">${ic('alert')}<span>${r.flags.map(esc).join('<br>')}</span></div>` : `<div class="note ok">${ic('check')}<span>Valid — total matches the KTU mark.</span></div>`;
       return r;
     };
     $$('#modal input').forEach(i => i.addEventListener('input', preview));
-    $('#eA1').addEventListener('input', () => { if ($('#eA2').dataset.auto !== '0') $('#eA2').value = ''; });
-    $('#eA2').addEventListener('input', () => { $('#eA2').dataset.auto = '0'; });
-    $('#eConv').onclick = () => {
+    if ($('#eA2')) {
+      $('#eA1').addEventListener('input', () => { if ($('#eA2').dataset.auto !== '0') $('#eA2').value = ''; });
+      $('#eA2').addEventListener('input', () => { $('#eA2').dataset.auto = '0'; });
+    }
+    if ($('#eConv')) $('#eConv').onclick = () => {
       const r1 = numOrNull($('#eR1').value), r2 = numOrNull($('#eR2').value);
       if (r1 == null || r2 == null) { toast('Enter both raw assignment marks', 'bad'); return; }
       if (r1 > c.a1Raw || r2 > c.a2Raw || r1 < 0 || r2 < 0) { toast('Raw marks must be within their maximums', 'bad'); return; }
@@ -2177,7 +2267,7 @@ function openEdit(pid) {
       $('#eConvInfo').textContent = `Converted total = (${r1} + ${r2}) ÷ (${c.a1Raw} + ${c.a2Raw}) × ${c.a1Max + c.a2Max} = ${R(tot).toFixed(D())}`;
       preview();
     };
-    $('#eReset').onclick = () => { ['eAtt', 'eS1', 'eS2', 'eA1', 'eA2'].forEach(id => $('#' + id).value = ''); $('#eAttP').value = st.attendance ?? ''; $('#eKtu').value = st.ktu ?? ''; preview(); };
+    $('#eReset').onclick = () => { ['eAtt', 'eS1', 'eS2', 'eA1', 'eA2'].forEach(id => { if ($('#' + id)) $('#' + id).value = ''; }); $('#eAttP').value = st.attendance ?? ''; $('#eKtu').value = st.ktu ?? ''; preview(); };
     const save = verify => {
       const { o, attP, ktu } = read(); const r = preview();
       if (!pr && (o.s1 != null) !== (o.s2 != null)) { toast('Enter both series marks for an unlinked student', 'bad'); return; }
@@ -2230,9 +2320,9 @@ async function exportXlsx() {
   // Sheet 0 — printable marks list (first sheet)
   {
     const pw = wb.addWorksheet('Print Format', { pageSetup: { orientation: 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, printTitlesRow: '9:9', margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 } }, headerFooter: { oddFooter: '&L&8' + (m.courseCode || '') + '&C&8Page &P of &N&R&8Generated ' + new Date().toLocaleDateString('en-IN') } });
-    const PH = ['Sl. No.', 'University Register No.', 'Student Name', `Attendance\n(${c.attMax})`, `Series 1\n(${c.s1W})`, `Series 2\n(${c.s2W})`, `${c.a1Label}\n(${c.a1Max})`, `${c.a2Label}\n(${c.a2Max})`, `Total\n(${c.finalMax})`];
+    const PH = ['Sl. No.', 'University Register No.', 'Student Name', `Attendance\n(${c.attMax})`, `Series 1\n(${c.s1W})`, `Series 2\n(${c.s2W})`, ...(c.pbl ? [`Project\n(${c.a1Max})`] : [`${c.a1Label}\n(${c.a1Max})`, `${c.a2Label}\n(${c.a2Max})`]), `Total\n(${c.finalMax})`];
     const PN = PH.length, PL = String.fromCharCode(64 + PN);
-    [7, 17, 34, 11, 10, 10, 12, 12, 10].forEach((w, i) => pw.getColumn(i + 1).width = w);
+    (c.pbl ? [7, 17, 36, 12, 11, 11, 12, 11] : [7, 17, 34, 11, 10, 10, 12, 12, 10]).forEach((w, i) => pw.getColumn(i + 1).width = w);
     const line = (r, text, font, h) => { pw.mergeCells(`A${r}:${PL}${r}`); const cl = pw.getCell(`A${r}`); cl.value = text; cl.font = font; cl.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; if (h) pw.getRow(r).height = h; };
     line(1, m.college || 'Continuous Internal Evaluation', { bold: true, size: 15, color: { argb: 'FFFFFFFF' } }, 28); pw.getCell('A1').fill = fill('FF1D4ED8');
     line(2, 'Continuous Internal Evaluation (CIE) Marks', { bold: true, size: 11.5, color: { argb: 'FF1E3A8A' } }, 20); pw.getCell('A2').fill = fill('FFDBE6FF');
@@ -2247,14 +2337,14 @@ async function exportXlsx() {
     kv(4, 'Course Code', m.courseCode || '', 'Academic Year', m.academicYear || '');
     kv(5, 'Course Name', m.courseName || '', 'Semester', m.semester || ''); pw.getRow(5).height = 28;
     kv(6, 'Branch', m.branch || '', 'Batch', m.batch || ''); pw.getRow(6).height = 28;
-    kv(7, 'Scheme', `${schemeOf().name}: Attendance ${c.attMax} + ${c.a1Label} ${c.a1Max} + ${c.a2Label} ${c.a2Max} + Series 1 ${c.s1W} + Series 2 ${c.s2W} = ${c.finalMax}`, 'Total Students', rows.length); pw.getRow(7).height = 28;
+    kv(7, 'Scheme', `${schemeOf().name}${c.pbl ? ' (PBL)' : ''}: ${schemeLine(c)}`, 'Total Students', rows.length); pw.getRow(7).height = 28;
     const hrow = pw.getRow(9); hrow.values = PH; hrow.height = 32;
     hrow.eachCell(cl => { cl.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } }; cl.fill = fill('FF1D4ED8'); cl.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cl.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }; });
     const pb = { top: { style: 'thin', color: { argb: 'FF8A94A6' } }, left: { style: 'thin', color: { argb: 'FF8A94A6' } }, bottom: { style: 'thin', color: { argb: 'FF8A94A6' } }, right: { style: 'thin', color: { argb: 'FF8A94A6' } } };
     const dash = v => v == null || !isFinite(v) ? '—' : v;
     rows.forEach((x, i) => {
       const r = x.r, row = pw.getRow(10 + i);
-      row.values = [x.sl, x.st.reg, x.st.name, dash(r.att), dash(r.s1c), dash(r.s2c), dash(r.a1), dash(r.a2), dash(r.total)];
+      row.values = [x.sl, x.st.reg, x.st.name, dash(r.att), dash(r.s1c), dash(r.s2c), dash(r.a1), ...(c.pbl ? [] : [dash(r.a2)]), dash(r.total)];
       row.height = 18;
       for (let cn = 1; cn <= PN; cn++) {
         const cl = row.getCell(cn); cl.border = pb; cl.font = { size: 10, bold: cn === PN, color: { argb: cn === PN ? 'FF1E3A8A' : 'FF0F172A' } };
@@ -2269,7 +2359,7 @@ async function exportXlsx() {
     const note = (txt, color) => { pw.mergeCells(`A${er}:${PL}${er}`); const cl = pw.getCell(`A${er}`); cl.value = txt; cl.font = { size: 8.5, italic: true, color: { argb: color || 'FF475569' } }; cl.alignment = { wrapText: true }; pw.getRow(er).height = 24; er++; };
     if (pend) note(`${pend} record(s) contain provisional assignment marks not yet verified by the faculty member.`, 'FFB45309');
     const dvr = rows.filter(x => x.r.notes && x.r.notes.length);
-    if (dvr.length) { note('Series marks worked out from the KTU internal mark: ' + dvr.map(x => `${x.st.reg} (${x.r.notes.join('; ')})`).join('; '), 'FF1D4ED8'); pw.getRow(er - 1).height = Math.min(400, 14 + Math.ceil(pw.getCell(`A${er - 1}`).value.length / 120) * 12); }
+    if (dvr.length) { note('Marks worked out from the KTU internal mark: ' + dvr.map(x => `${x.st.reg} (${x.r.notes.join('; ')})`).join('; '), 'FF1D4ED8'); pw.getRow(er - 1).height = Math.min(400, 14 + Math.ceil(pw.getCell(`A${er - 1}`).value.length / 120) * 12); }
     if (nd.length) note(`${nd.length} record(s) shown in red or “—” need review or additional data: ` + nd.map(x => x.st.reg || x.st.name).join(', '), 'FFC42B2B');
     er += 3;
     [['A', 'C', 'Faculty in charge'], ['D', 'F', 'Head of the Department'], ['G', PL, 'Principal']].forEach(([a, b, t]) => { pw.mergeCells(`${a}${er}:${b}${er}`); const cl = pw.getCell(`${a}${er}`); cl.value = t; cl.font = { size: 10, bold: true }; cl.alignment = { horizontal: 'center' }; cl.border = { top: { style: 'thin' } }; });
@@ -2279,35 +2369,53 @@ async function exportXlsx() {
   if (SV) addSplitSheets(wb, SV);
   // Sheet 1
   const ws = wb.addWorksheet('Final Marks', { views: [{ state: 'frozen', ySplit: 5, xSplit: 3 }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:5' } });
-  const heads = ['Sl. No.', 'Student Name', 'Register Number', 'Attendance %', `Final KTU Internal Marks (/${c.finalMax})`, `Attendance Marks (/${c.attMax})`, `${c.a1Label} (/${c.a1Max})`, `${c.a2Label} (/${c.a2Max})`, `Assignment Total (/${c.a1Max + c.a2Max})`, `Series 1 Mark (/${c.s1Raw})`, `Series 1 Converted (/${c.s1W})`, `Series 2 Mark (/${c.s2Raw})`, `Series 2 Converted (/${c.s2W})`, `Calculated Total (/${c.finalMax})`, 'Difference', 'Verification Status', 'Remarks'];
+  const rawOf = (x, k) => { if (!x.pr) return null; const p = C.parseMark(x.pr[k]); return p.state === 'ok' ? p.v : p.state === 'absent' ? 'AB' : null; };
+  const PBL = !!c.pbl;
+  const FC = [
+    { h: 'Sl. No.', v: x => x.sl, w: 8, t: 'c' }, { h: 'Student Name', v: x => x.st.name, w: 36 }, { h: 'Register Number', v: x => x.st.reg, w: 16 },
+    { h: 'Attendance %', v: x => x.st.attendance, w: 12, f: '0.0' }, { h: `Final KTU Internal Marks (/${c.finalMax})`, v: x => x.st.ktu, w: 14, f: 'General' },
+    { h: `Attendance Marks (/${c.attMax})`, v: x => x.r.att, w: 13 },
+    ...(PBL ? [
+      { h: `Project Mark Entered (/${c.pjRaw})`, v: x => rawOf(x, 'pj'), w: 14, f: 'General' },
+      { h: `Project (/${c.a1Max})`, v: x => x.r.a1, w: 13, prov: 1 }
+    ] : [
+      { h: `Assignment 1 Entered (/${c.a1Raw})`, v: x => rawOf(x, 'a1'), w: 13, f: 'General' },
+      { h: `Assignment 2 Entered (/${c.a2Raw})`, v: x => rawOf(x, 'a2'), w: 13, f: 'General' },
+      { h: `${c.a1Label} (/${c.a1Max})`, v: x => x.r.a1, w: 13, prov: 1 }, { h: `${c.a2Label} (/${c.a2Max})`, v: x => x.r.a2, w: 13, prov: 1 },
+      { h: `Assignment Total (/${c.a1Max + c.a2Max})`, v: x => x.r.asgTotal ?? null, w: 14, prov: 1 }
+    ]),
+    { h: `Series 1 Mark (/${c.s1Raw})`, v: x => x.r.s1raw, w: 12, f: 'General' }, { h: `Series 1 Converted (/${c.s1W})`, v: x => x.r.s1c, w: 13 },
+    { h: `Series 2 Mark (/${c.s2Raw})`, v: x => x.r.s2raw, w: 12, f: 'General' }, { h: `Series 2 Converted (/${c.s2W})`, v: x => x.r.s2c, w: 13 },
+    { h: `Calculated Total (/${c.finalMax})`, v: x => x.r.total, w: 14 }, { h: 'Difference', v: x => x.r.diff, w: 11, diff: 1 },
+    { h: 'Verification Status', v: x => statusText(x), w: 40, t: 'txt', st: 1 }, { h: 'Remarks', v: x => (x.r.notes || []).join('; '), w: 46, t: 'txt' }
+  ];
+  const heads = FC.map(f => f.h);
   const N = heads.length, lastCol = String.fromCharCode(64 + N);
   ws.mergeCells(`A1:${lastCol}1`); ws.getCell('A1').value = m.college || 'Continuous Internal Evaluation';
   ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; ws.getCell('A1').fill = fill('FF1D4ED8'); ws.getRow(1).height = 26; ws.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
   ws.mergeCells(`A2:${lastCol}2`); ws.getCell('A2').value = [m.courseCode && m.courseName ? `${m.courseCode} – ${m.courseName}` : m.courseName, m.branch, m.semester && 'Semester ' + m.semester, m.batch && 'Batch ' + m.batch, m.academicYear && 'AY ' + m.academicYear].filter(Boolean).join('   |   ');
   ws.getCell('A2').font = { size: 11, color: { argb: 'FF334155' } };
-  ws.mergeCells(`A3:${lastCol}3`); ws.getCell('A3').value = `${schemeOf().name}: Attendance ${c.attMax} + ${c.a1Label} ${c.a1Max} + ${c.a2Label} ${c.a2Max} + Series 1 ${c.s1W} + Series 2 ${c.s2W} = ${c.finalMax}.  Assignment values are derived from the KTU mark and are provisional until verified by the faculty member.`;
+  ws.mergeCells(`A3:${lastCol}3`); ws.getCell('A3').value = `${schemeOf().name}${PBL ? ' (PBL course)' : ''}: ${schemeLine(c)}.  ${PBL ? 'Project' : 'Assignment'} values that do not match the entered marks are worked out from the KTU mark and are provisional until verified by the faculty member.`;
   ws.getCell('A3').font = { italic: true, size: 9.5, color: { argb: 'FF64748B' } };
   const hr = ws.getRow(5); hr.values = heads; hr.height = 34;
   hr.eachCell(cell => { cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; cell.fill = fill(BL); cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; cell.border = border; });
   rows.forEach((x, i) => {
-    const r = x.r, st = x.st;
+    const r = x.r;
     const row = ws.getRow(6 + i);
-    row.values = [x.sl, st.name, st.reg, st.attendance, st.ktu, r.att, r.a1, r.a2, r.asgTotal ?? null, r.s1raw, r.s1c, r.s2raw, r.s2c, r.total, r.diff, statusText(x), (r.notes || []).join('; ')];
-    row.eachCell({ includeEmpty: true }, (cell, col) => {
-      if (col > N) return;
-      cell.border = border; cell.font = { size: 10 };
-      if (col >= 4 && col <= 15) { cell.alignment = { horizontal: 'right' }; cell.numFmt = col === 4 ? '0.0' : (col === 5 || col === 10 || col === 12) ? 'General' : nf; }
-      if (col === 1) cell.alignment = { horizontal: 'center' };
+    row.values = FC.map(f => f.v(x) ?? null);
+    FC.forEach((f, k) => {
+      const cell = row.getCell(k + 1); cell.border = border; cell.font = { size: 10 };
+      if (f.t === 'c') cell.alignment = { horizontal: 'center' };
+      else if (k >= 3 && f.t !== 'txt') { cell.alignment = { horizontal: 'right' }; cell.numFmt = f.f || nf; }
+      if (f.prov && x.status === 'provisional' && !r.asgActual) cell.fill = fill(AMB);
+      if (f.diff && r.diff) cell.font = { bold: true, color: { argb: 'FFC42B2B' }, size: 10 };
+      if (f.st) { cell.font = { bold: true, size: 10, color: { argb: x.status === 'verified' ? 'FF15803D' : x.status === 'provisional' ? 'FFB45309' : x.status === 'invalid' ? 'FFC42B2B' : 'FF64748B' } }; if (x.status === 'verified') cell.fill = fill(GRN); }
     });
-    if (x.status === 'provisional') [7, 8, 9].forEach(cn => row.getCell(cn).fill = fill(AMB));
     if (x.status === 'invalid') { for (let cn = 1; cn <= N; cn++) row.getCell(cn).fill = fill(RED); }
     if (x.status === 'missing') { for (let cn = 1; cn <= N; cn++) row.getCell(cn).fill = fill(GRY); }
-    if (r.diff) { row.getCell(15).font = { bold: true, color: { argb: 'FFC42B2B' }, size: 10 }; }
-    const sc = row.getCell(16); sc.font = { bold: true, size: 10, color: { argb: x.status === 'verified' ? 'FF15803D' : x.status === 'provisional' ? 'FFB45309' : x.status === 'invalid' ? 'FFC42B2B' : 'FF64748B' } };
-    if (x.status === 'verified') sc.fill = fill(GRN);
   });
   ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + rows.length, column: N } };
-  [8, 36, 16, 12, 14, 13, 13, 13, 14, 12, 13, 12, 13, 14, 11, 40, 46].forEach((w, i) => ws.getColumn(i + 1).width = w);
+  FC.forEach((f, i) => ws.getColumn(i + 1).width = f.w);
   const lr = 7 + rows.length;
   ws.getCell(`A${lr}`).value = 'Legend:'; ws.getCell(`A${lr}`).font = { bold: true, size: 9 };
   [[AMB, 'Provisional derived assignment'], [RED, 'Needs review (invalid allocation or mark)'], [GRY, 'Data needed'], [GRN, 'Verified by faculty']].forEach(([f, t], k) => { const cc = ws.getCell(lr, 2 + k * 3); cc.value = t; cc.fill = fill(f); cc.font = { size: 9 }; });
@@ -2322,7 +2430,7 @@ async function exportXlsx() {
   let r0 = 4; H(r0++, ['Records', 'Count']);
   [['Students in PDF', rows.length], ['Pasted series records', M.summary.pasteTotal], ['Matched students', M.summary.matched], ['Students calculated', calc.length], ['Verified', rows.filter(x => x.status === 'verified').length], ['Provisional (pending verification)', rows.filter(x => x.status === 'provisional').length], ['Needs review (invalid)', rows.filter(x => x.status === 'invalid').length], ['Data needed (missing)', rows.filter(x => x.status === 'missing').length], ['Unmatched PDF students', M.summary.unmatchedPdf.length], ['Unmatched pasted records', M.summary.unmatchedPaste.length], ['Possible matches not confirmed', M.summary.uncertain]].forEach(v => B(r0++, v));
   r0++; H(r0++, ['Component', 'Average', 'Highest', 'Lowest', 'Maximum']);
-  const comp = [['Final KTU internal marks', rows.map(x => x.st.ktu), c.finalMax], ['Attendance %', rows.map(x => x.st.attendance), 100], ['Attendance marks', calc.map(x => x.r.att), c.attMax], [c.a1Label, calc.map(x => x.r.a1), c.a1Max], [c.a2Label, calc.map(x => x.r.a2), c.a2Max], ['Assignment total', calc.map(x => x.r.asgTotal), c.a1Max + c.a2Max], ['Series 1 actual', calc.map(x => x.r.s1raw), c.s1Raw], ['Series 1 converted', calc.map(x => x.r.s1c), c.s1W], ['Series 2 actual', calc.map(x => x.r.s2raw), c.s2Raw], ['Series 2 converted', calc.map(x => x.r.s2c), c.s2W], ['Calculated total', calc.map(x => x.r.total), c.finalMax]];
+  const comp = [['Final KTU internal marks', rows.map(x => x.st.ktu), c.finalMax], ['Attendance %', rows.map(x => x.st.attendance), 100], ['Attendance marks', calc.map(x => x.r.att), c.attMax], ...(c.pbl ? [['Project', calc.map(x => x.r.a1), c.a1Max]] : [[c.a1Label, calc.map(x => x.r.a1), c.a1Max], [c.a2Label, calc.map(x => x.r.a2), c.a2Max], ['Assignment total', calc.map(x => x.r.asgTotal), c.a1Max + c.a2Max]]), ['Series 1 actual', calc.map(x => x.r.s1raw), c.s1Raw], ['Series 1 converted', calc.map(x => x.r.s1c), c.s1W], ['Series 2 actual', calc.map(x => x.r.s2raw), c.s2Raw], ['Series 2 converted', calc.map(x => x.r.s2c), c.s2W], ['Calculated total', calc.map(x => x.r.total), c.finalMax]];
   comp.forEach(([l, v, mx]) => { const s = C.stats(v); B(r0++, [l, s.avg, s.max, s.min, mx], '0.00'); });
   r0++; H(r0++, ['Attendance band', 'Students']);
   [['Below 75%', a => a < 75], ['75% – 84.99%', a => a >= 75 && a < 85], ['85% – 94.99%', a => a >= 85 && a < 95], ['95% and above', a => a >= 95], ['Attendance missing', null]].forEach(([l, f]) => B(r0++, [l, f ? rows.filter(x => x.st.attendance != null && f(x.st.attendance)).length : rows.filter(x => x.st.attendance == null).length]));
@@ -2336,7 +2444,7 @@ async function exportXlsx() {
   // Sheet 3
   const s3 = wb.addWorksheet('Configuration'); s3.getColumn(1).width = 38; s3.getColumn(2).width = 48;
   s3.mergeCells('A1:B1'); s3.getCell('A1').value = 'Assessment configuration'; s3.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; s3.getCell('A1').fill = fill('FF1D4ED8'); s3.getRow(1).height = 26; s3.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
-  const cfgRows = [['KTU scheme', schemeOf().name], ['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
+  const cfgRows = [['KTU scheme', schemeOf().name + (c.pbl ? ' — PBL course (Project instead of assignments)' : '')], ...(c.pbl ? [['Project maximum (weightage)', c.a1Max], ['Project marks entered out of', c.pjRaw]] : [['Assignment 1 marks entered out of', c.a1Raw], ['Assignment 2 marks entered out of', c.a2Raw]]), ['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
   cfgRows.forEach((v, k) => { const row = s3.getRow(3 + k); row.values = v; if (v[0]) { row.getCell(1).font = { bold: true }; row.getCell(1).border = border; row.getCell(2).border = border; row.getCell(2).alignment = { horizontal: 'left', wrapText: true }; } });
   const buf = await wb.xlsx.writeBuffer();
   await saveFile(fileBase() + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -2382,28 +2490,37 @@ async function exportPdf() {
 
   // ---- Section 1: CIE marks
   band(m.college || 'Continuous Internal Evaluation', 'Continuous Internal Evaluation (CIE) — Student-wise Marks Report', 'blue');
-  let y = tiles([['Course', [m.courseCode, m.courseName].filter(Boolean).join(' – ')], ['Branch', m.branch], ['Semester / Batch', [m.semester, m.batch && 'Batch ' + m.batch].filter(Boolean).join(' · ')], ['Academic year', m.academicYear], ['Scheme', `${S.scheme || '2024'}: ${c.attMax} + ${c.a1Max} + ${c.a2Max} + ${c.s1W} + ${c.s2W} = ${c.finalMax}`]], 'blue', 31) + 4;
+  let y = tiles([['Course', [m.courseCode, m.courseName].filter(Boolean).join(' – ')], ['Branch', m.branch], ['Semester / Batch', [m.semester, m.batch && 'Batch ' + m.batch].filter(Boolean).join(' · ')], ['Academic year', m.academicYear], ['Scheme', `${S.scheme || '2024'}${c.pbl ? ' PBL' : ''}: ${schemeShort(c)}`]], 'blue', 31) + 4;
   const ktuS = C.stats(rows.map(x => x.st.ktu)), attS = C.stats(rows.map(x => x.st.attendance));
   const ver = rows.filter(x => x.status === 'verified').length, rev = rows.filter(x => x.status === 'invalid' || x.status === 'missing').length;
   y = section(y, 'Student-wise CIE marks', 'blue');
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
   doc.text(`${rows.length} students  ·  Average KTU mark ${ktuS.avg == null ? '—' : ktuS.avg.toFixed(2)} / ${c.finalMax}  ·  Average attendance ${attS.avg == null ? '—' : attS.avg.toFixed(1)}%  ·  ${ver} verified  ·  ${rev} need review`, 18, y); y += 3;
-  const head = [['Sl.', 'Student Name', 'Register No.', `KTU\n/${c.finalMax}`, `Attend.\n/${c.attMax}`, `${c.a1Label}\n/${c.a1Max}`, `${c.a2Label}\n/${c.a2Max}`, `Assign.\n/${+(c.a1Max + c.a2Max).toFixed(2)}`, `Series 1\n/${c.s1W}`, `Series 2\n/${c.s2W}`, `Total\n/${c.finalMax}`, 'Status']];
-  const body = rows.map(x => { const r = x.r, p = x.status === 'provisional' ? '*' : ''; return [x.sl, x.st.name, x.st.reg, fk(x.st.ktu), num(r.att), r.a1 == null ? '—' : num(r.a1) + p, r.a2 == null ? '—' : num(r.a2) + p, r.asgTotal == null ? '—' : num(r.asgTotal) + p, num(r.s1c), num(r.s2c), num(r.total), STATUS[x.status][0]]; });
-  doc.autoTable({ ...tableStyle('blue'), startY: y, head, body,
-    columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 68 }, 2: { cellWidth: 26 }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' }, 10: { halign: 'right', fontStyle: 'bold', textColor: COL.blue }, 11: { cellWidth: 25, fontStyle: 'bold' } },
+  const PC = [
+    { h: 'Sl.', v: x => x.sl, st: { halign: 'center', cellWidth: 10 } }, { h: 'Student Name', v: x => x.st.name, st: { cellWidth: c.pbl ? 78 : 68 } }, { h: 'Register No.', v: x => x.st.reg, st: { cellWidth: 26 } },
+    { h: `KTU\n/${c.finalMax}`, v: x => fk(x.st.ktu), st: { halign: 'right', fontStyle: 'bold' } }, { h: `Attend.\n/${c.attMax}`, v: x => num(x.r.att), st: { halign: 'right' } },
+    ...(c.pbl ? [{ h: `Project\n/${c.a1Max}`, v: x => x.r.a1 == null ? '—' : num(x.r.a1) + pm(x), st: { halign: 'right' }, k: 'asg' }]
+      : [{ h: `${c.a1Label}\n/${c.a1Max}`, v: x => x.r.a1 == null ? '—' : num(x.r.a1) + pm(x), st: { halign: 'right' }, k: 'asg' }, { h: `${c.a2Label}\n/${c.a2Max}`, v: x => x.r.a2 == null ? '—' : num(x.r.a2) + pm(x), st: { halign: 'right' }, k: 'asg' }, { h: `Assign.\n/${+(c.a1Max + c.a2Max).toFixed(2)}`, v: x => x.r.asgTotal == null ? '—' : num(x.r.asgTotal) + pm(x), st: { halign: 'right' }, k: 'asg' }]),
+    { h: `Series 1\n/${c.s1W}`, v: x => num(x.r.s1c), st: { halign: 'right' }, k: 's1' }, { h: `Series 2\n/${c.s2W}`, v: x => num(x.r.s2c), st: { halign: 'right' }, k: 's2' },
+    { h: `Total\n/${c.finalMax}`, v: x => num(x.r.total), st: { halign: 'right', fontStyle: 'bold', textColor: COL.blue } }, { h: 'Status', v: x => STATUS[x.status][0], st: { cellWidth: 25, fontStyle: 'bold' }, k: 'status' }
+  ];
+  function pm(x) { return x.status === 'provisional' && !x.r.asgActual ? '*' : ''; }
+  const head = [PC.map(p => p.h)];
+  const body = rows.map(x => PC.map(p => p.v(x)));
+  const colSt = {}; PC.forEach((p, k) => colSt[k] = p.st);
+  doc.autoTable({ ...tableStyle('blue'), startY: y, head, body, columnStyles: colSt,
     didParseCell: h => {
-      if (h.section !== 'body') return; const x = rows[h.row.index];
-      if (h.column.index === 11) h.cell.styles.textColor = x.status === 'verified' ? [21, 128, 61] : x.status === 'provisional' ? [180, 83, 9] : x.status === 'invalid' ? [196, 43, 43] : [100, 116, 139];
+      if (h.section !== 'body') return; const x = rows[h.row.index], k = PC[h.column.index].k;
+      if (k === 'status') h.cell.styles.textColor = x.status === 'verified' ? [21, 128, 61] : x.status === 'provisional' ? [180, 83, 9] : x.status === 'invalid' ? [196, 43, 43] : [100, 116, 139];
       if (x.status === 'invalid') h.cell.styles.fillColor = [253, 236, 236];
-      if (x.status === 'provisional' && [5, 6, 7].includes(h.column.index)) h.cell.styles.textColor = [180, 83, 9];
-      if ((h.column.index === 8 && x.r.derived && x.r.derived.s1) || (h.column.index === 9 && x.r.derived && x.r.derived.s2)) h.cell.styles.textColor = COL.blue;
+      if (k === 'asg' && x.status === 'provisional' && !x.r.asgActual) h.cell.styles.textColor = [180, 83, 9];
+      if ((k === 's1' && x.r.derived && x.r.derived.s1) || (k === 's2' && x.r.derived && x.r.derived.s2)) h.cell.styles.textColor = COL.blue;
     } });
   y = doc.lastAutoTable.finalY + 5;
   const notes = [];
-  if (rows.some(x => x.status === 'provisional')) notes.push(['* Provisional: assignment marks derived from the KTU internal mark, pending verification by the faculty member.', [180, 83, 9]]);
+  if (rows.some(x => x.status === 'provisional' && !x.r.asgActual)) notes.push([`* Provisional: ${c.pbl ? 'project' : 'assignment'} marks worked out from the KTU internal mark, pending verification by the faculty member.`, [180, 83, 9]]);
   const dvr = rows.filter(x => x.r.notes && x.r.notes.length);
-  if (dvr.length) notes.push(['Series marks worked out from the KTU internal mark (shown in blue): ' + dvr.map(x => `${x.st.reg} (${x.r.notes.join('; ')})`).join('; '), COL.blue]);
+  if (dvr.length) notes.push(['Marks worked out from the KTU internal mark (series shown in blue): ' + dvr.map(x => `${x.st.reg} (${x.r.notes.join('; ')})`).join('; '), COL.blue]);
   const flagged = rows.filter(x => x.status === 'invalid' || x.status === 'missing');
   if (flagged.length) notes.push([`${flagged.length} record(s) need review or additional data: ` + flagged.map(x => `${x.st.reg || x.st.name} (${x.r.flags[0]})`).join('; '), [196, 43, 43]]);
   doc.setFontSize(7.8);
@@ -2533,6 +2650,7 @@ async function handlePaper(sk, f) {
     const meta = QP.parseMeta(lines); const res = QP.parseQuestionPaper(lines);
     p.meta = meta; p.paperMax = res.paperMax ?? meta.maxMarks; p.notes = res.notes; p.qs = res.qs;
     p.status = res.qs.length ? 'done' : 'error';
+    setTimeout(detectPbl, 0);
     p.msg = res.qs.length ? '' : 'No numbered questions could be found in this file. Please set up the structure manually below.';
     toast(res.qs.length ? `${SK[sk].lab}: ${res.qs.length} questions found — please check and confirm.` : `${SK[sk].lab}: could not detect the questions.`, res.qs.length ? 'ok' : 'bad');
   } catch (e) { console.error(e); p.status = 'error'; p.msg = e.message || 'The file could not be read.'; }
