@@ -127,7 +127,7 @@ select.in{padding-right:8px}
 <section class="view" id="v-dashboard">
   <div class="card hero">
     <div class="hero-l">
-      <span class="chip brand"><span class="dot"></span>2024 KTU scheme ready · 20 / 40 / 60 mark courses</span>
+      <span class="chip brand"><span class="dot"></span>KTU 2024 &amp; 2019 schemes · 20 / 40 / 50 / 60 mark courses</span>
       <h1 style="margin-top:14px">Component-wise CIE marks from your KTU report in minutes</h1>
       <p>Upload the Student Examination Eligibility Report, paste Series Test marks straight from Excel, and get a reconciled attendance, assignment and series breakdown for every student — ready to verify and export.</p>
       <div class="row">
@@ -181,6 +181,19 @@ select.in{padding-right:8px}
 .drop .big{width:56px;height:56px;border-radius:14px;background:var(--brand);color:#fff;display:grid;place-items:center;margin:0 auto 14px;box-shadow:0 6px 16px color-mix(in srgb,var(--brand) 30%,transparent)}
 .drop .big svg{width:26px;height:26px}
 .drop h3{font-size:18px}.drop p{margin:6px 0 0;color:var(--muted)}
+.schemes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.scheme{display:flex;flex-direction:column;gap:10px;text-align:left;padding:18px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer;transition:all .15s;font:inherit;color:inherit}
+.scheme:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.scheme.on{border-color:var(--brand);background:var(--brandsoft);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 15%,transparent)}
+.sc-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sc-top b{font:700 17px "Inter Tight",Inter}
+.sc-max{font:700 26px/1 "Inter Tight",Inter;color:var(--brand)}.sc-max small{font-size:13px;color:var(--muted);font-weight:600}
+.sc-parts{display:flex;flex-wrap:wrap;gap:6px}
+.sc-parts span{font-size:12.5px;padding:4px 9px;border-radius:999px;background:var(--line2);color:var(--muted)}
+.sc-parts b{color:var(--ink)}
+.scheme.on .sc-parts span{background:var(--surface)}
+#upCard.locked .drop{opacity:.45;pointer-events:none;filter:grayscale(.4)}
+@media(max-width:700px){.schemes{grid-template-columns:minmax(0,1fr)}}
 .filebar{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);flex-wrap:wrap}
 .ficn{width:40px;height:40px;border-radius:9px;background:var(--badsoft);color:var(--bad);display:grid;place-items:center;font:700 11px Inter}
 .prog{height:6px;border-radius:9px;background:var(--line2);overflow:hidden;margin-top:10px}
@@ -215,9 +228,17 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
 .iss.ok{color:var(--ok)}
 </style>
   <div class="panel" id="p1">
-    <div class="phead"><div><h2 class="h2">Upload KTU Internal Marks PDF</h2><p class="sub">Upload the Student Examination Eligibility Report downloaded from the KTU portal. Multi-page reports are fully supported.</p></div></div>
+    <div class="phead"><div><h2 class="h2">Scheme &amp; KTU Internal Marks PDF</h2><p class="sub">Upload the Student Examination Eligibility Report downloaded from the KTU portal. Multi-page reports are fully supported.</p></div></div>
     <div class="pnav"><div class="row" style="gap:8px"></div><div class="pn-info small muted grow" ></div><div class="row" style="gap:8px"><button class="btn pri lg" id="to2" disabled>Continue to Series Marks <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+    <div class="card pad" id="schemeCard" style="margin-bottom:16px">
+      <div class="sec-h"><span class="sec-n">1</span><div><b class="h3">Select the KTU scheme</b><div class="small muted">Choose the scheme this course follows. The marks split and all calculations follow it.</div></div></div>
+      <div class="schemes">
+        <button class="scheme" data-scheme="2024"><span class="sc-top"><b>KTU 2024 Scheme</b><span class="sc-max">40<small> marks</small></span></span><span class="sc-parts"><span>Attendance <b>5</b></span><span>Assignments <b>7.5 + 7.5</b></span><span>Series Tests <b>10 + 10</b></span></span><small class="muted">20-mark and 60-mark (PBL) courses can also be configured.</small></button>
+        <button class="scheme" data-scheme="2019"><span class="sc-top"><b>KTU 2019 Scheme</b><span class="sc-max">50<small> marks</small></span></span><span class="sc-parts"><span>Attendance <b>10</b></span><span>Assignment / Quiz / Course project <b>15</b></span><span>Continuous Assessment Tests (2) <b>25</b></span></span><small class="muted">Assignment 7.5 + 7.5 · Series Tests 12.5 + 12.5</small></button>
+      </div>
+    </div>
     <div class="card pad" id="upCard">
+      <div class="sec-h"><span class="sec-n">2</span><div><b class="h3">Upload the KTU internal marks PDF</b><div class="small muted" id="lockNote">Select a scheme above to unlock the upload.</div></div></div>
       <label class="drop" id="drop" tabindex="0">
         <input type="file" id="pdfIn" accept="application/pdf,.pdf" hidden>
         <div class="big"><svg class="i" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M20 16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3"/></svg></div>
@@ -521,12 +542,12 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
 </section>
 
 <section class="view" id="v-settings">
-  <div class="phead"><div><h2 class="h2">Settings</h2><p class="sub">Defaults applied to every new analysis. Each analysis can still be adjusted in Step 3.</p></div></div>
+  <div class="phead"><div><h2 class="h2">Settings</h2><p class="sub">Defaults applied to every new analysis, kept separately for each KTU scheme. Each analysis can still be adjusted in Step 3.</p></div><div class="seg" id="setSeg"></div></div>
   <div class="grid2">
     <div class="card pad"><b class="h3">Default assessment scheme</b><div id="setComp" style="margin-top:8px"></div></div>
     <div class="card pad"><b class="h3">Defaults for conversion and rounding</b><div id="setOther" style="margin-top:12px"></div></div>
   </div>
-  <div class="pfoot"><button class="btn" id="setReset">Restore 2024 KTU defaults</button><button class="btn pri" id="setSave">Save defaults</button></div>
+  <div class="pfoot"><button class="btn" id="setReset">Restore defaults</button><button class="btn pri" id="setSave">Save defaults</button></div>
 </section>
 
 <style>
@@ -555,7 +576,7 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
       <h3>Scanned PDFs</h3>
       <p>Reports downloaded from the KTU portal contain selectable text and are read directly. For scanned copies the app attempts OCR; OCR results must always be checked against the original.</p>
       <h3>Assessment structures</h3>
-      <p>The 2024 scheme (40 marks: Attendance 5, Assignments 7.5 + 7.5, Series 10 + 10) is built in. 20-mark and 60-mark (PBL) courses are fully configurable; the app only suggests a structure and always asks you to confirm.</p>
+      <p>Two schemes are built in. <b>KTU 2024</b> (40 marks: Attendance 5, Assignments 7.5 + 7.5, Series Tests 10 + 10) and <b>KTU 2019</b> (50 marks: Attendance 10, Assignment/Quiz/Course project 15, Continuous Assessment Tests 12.5 + 12.5). For the 2024 scheme, 20-mark and 60-mark (PBL) courses are fully configurable; the app only suggests a structure and always asks you to confirm.</p>
       <p class="small" style="margin-top:18px">Disclaimer: this tool helps prepare and check marks. The faculty member remains responsible for verifying every record before submission.</p>
     </div>
   </div>
@@ -1434,7 +1455,12 @@ async function saveFile(name, blob) {
 }
 
 /* ================= state ================= */
-const userDefaults = () => ({ ...C.DEFAULT_CFG, ...LS.get('ktucie.defaults', {}) });
+const SCHEMES = {
+  '2024': { name: 'KTU 2024 Scheme', comps: { finalMax: 40, attMax: 5, a1Max: 7.5, a2Max: 7.5, s1W: 10, s2W: 10 }, quick: [20, 40, 60], key: 'ktucie.defaults' },
+  '2019': { name: 'KTU 2019 Scheme', comps: { finalMax: 50, attMax: 10, a1Max: 7.5, a2Max: 7.5, s1W: 12.5, s2W: 12.5 }, quick: [50], key: 'ktucie.defaults2019' }
+};
+const schemeOf = () => SCHEMES[S.scheme] || SCHEMES['2024'];
+const userDefaults = (sc = '2024') => ({ ...C.DEFAULT_CFG, ...SCHEMES[sc].comps, ...LS.get(SCHEMES[sc].key, {}) });
 const blankRow = () => ({ name: '', reg: '', s1: '', s2: '' });
 const isBlankRow = r => !r.name && !r.reg && !r.s1 && !r.s2;
 const blankMeta = () => ({ university: '', college: '', courseName: '', courseCode: '', branch: '', semester: '', academicYear: '', batch: '', program: '', degreeType: '', maxMarks: null, maxSource: '', maxNeedsConfirm: false });
@@ -1443,7 +1469,7 @@ const blankQp = () => ({ inc: 1, seed: Date.now().toString(36), papers: { s1: bl
 const fresh = () => ({
   id: 'a' + Date.now().toString(36), step: 1, demo: false, fileName: '', fileSize: 0, pages: 0, method: '', meta: blankMeta(), students: [], maxConfirmed: true,
   paste: { rows: Array.from({ length: 12 }, blankRow), withReg: true, notes: [], lastRaw: null, lastDet: null },
-  cfg: userDefaults(), match: { manual: {}, confirmed: [], rejected: [] }, ov: {}, verified: {}, analysed: false, downloaded: false, savedAt: null,
+  scheme: null, cfg: userDefaults(), match: { manual: {}, confirmed: [], rejected: [] }, ov: {}, verified: {}, analysed: false, downloaded: false, savedAt: null,
   qp: blankQp()
 });
 let S = fresh();
@@ -1487,11 +1513,11 @@ async function startFresh() {
 }
 
 /* ================= stepper ================= */
-const STEPS = ['Upload PDF', 'Papers & Marks', 'Configure', 'Match Students', 'Review', 'Edit & Verify', 'Q-wise Split-up', 'Download'];
+const STEPS = ['Scheme & PDF', 'Papers & Marks', 'Configure', 'Match Students', 'Review', 'Edit & Verify', 'Q-wise Split-up', 'Download'];
 const filledPaste = () => S.paste.rows.filter(r => !isBlankRow(r));
 function reach(n) {
   if (n === 1) return true;
-  if (n === 2) return S.students.length > 0;
+  if (n === 2) return !!S.scheme && S.students.length > 0;
   if (n === 3) return reach(2) && filledPaste().length > 0;
   if (n === 4) return reach(3) && C.configCheck(S.cfg).ok;
   return S.analysed && reach(4);
@@ -1543,6 +1569,7 @@ async function getPdfjs() {
   const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = CDN.pdfw; return lib;
 }
 async function handleFile(f) {
+  if (!S.scheme) { toast('Select the KTU scheme (2024 or 2019) first.', 'bad'); $('#schemeCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { toast('Please choose a PDF file — the Student Examination Eligibility Report from the KTU portal.', 'bad'); return; }
   if (S.students.length) {
     const ok = await ask('Replace the PDF?', 'Students, matching decisions and edits from the current PDF will be replaced. Your pasted series marks and configuration are kept.', [{ label: 'Cancel', value: false }, { label: 'Replace', value: true, cls: 'pri' }]);
@@ -1630,6 +1657,7 @@ $('#pvNext').onclick = () => { pvPage++; renderPreview(); };
 
 const META_FIELDS = [['college', 'College', 'wide'], ['academicYear', 'Academic year'], ['courseCode', 'Course code'], ['courseName', 'Course name', 'wide'], ['branch', 'Branch', 'wide'], ['semester', 'Semester'], ['batch', 'Batch'], ['program', 'Program']];
 function renderStep1() {
+  renderScheme();
   $('#to2').disabled = !S.students.length;
   if (!S.students.length) { if (!S.fileName) resetUploadUI(); return; }
   drop.hidden = true; const fs = $('#fileState'); fs.hidden = false; fs.innerHTML = fileBar(); bindReplace();
@@ -1642,6 +1670,7 @@ function renderStep1() {
 }
 function renderMaxBox() {
   const m = S.meta;
+  setTimeout(() => { if (!m.maxMarks || !S.scheme) return; const okMax = S.scheme === '2019' ? [50] : [20, 40, 60]; if (!okMax.includes(m.maxMarks)) $('#maxBox').insertAdjacentHTML('beforeend', `<div class="note warn" style="margin-top:8px">${ic('alert')}<span>This report is out of <b>${m.maxMarks}</b>, which doesn't match the <b>${esc(schemeOf().name)}</b> (${okMax.join(' / ')} marks). Check that the right scheme is selected above.</span></div>`); }, 0);
   if (S.maxConfirmed && m.maxMarks) {
     $('#maxBox').innerHTML = `<div class="note ok">${ic('check')}<span>Maximum internal marks: <b>${m.maxMarks}</b> <span class="muted">— detected from the ${esc(m.maxSource || 'PDF')}${m.maxSource === 'you' ? '' : ''}.</span> <button class="btn sm ghost" id="chgMax" style="min-height:28px">Change</button></span></div>`;
     $('#chgMax').onclick = () => { S.maxConfirmed = false; renderMaxBox(); };
@@ -1655,10 +1684,23 @@ function renderMaxBox() {
   }
 }
 function applyFinalMax(v, fromPdf) {
-  const c = S.cfg;
-  if (v === 40 && fromPdf && c.finalMax !== 40) Object.assign(c, { attMax: 5, a1Max: 7.5, a2Max: 7.5, s1W: 10, s2W: 10 });
+  const c = S.cfg, d = schemeOf().comps;
+  if (v === d.finalMax && fromPdf && c.finalMax !== v) Object.assign(c, d);
   c.finalMax = v;
 }
+function chooseScheme(sc) {
+  if (S.scheme === sc) return;
+  const keep = { s1Raw: S.cfg.s1Raw, s2Raw: S.cfg.s2Raw };
+  S.scheme = sc; S.cfg = { ...userDefaults(sc), ...(S.students.length ? keep : {}) };
+  renderScheme(); renderStep1(); renderStepper(); touch();
+  toast(SCHEMES[sc].name + ' selected — ' + S.cfg.finalMax + ' marks');
+}
+function renderScheme() {
+  $$('#schemeCard [data-scheme]').forEach(b => b.classList.toggle('on', b.dataset.scheme === S.scheme));
+  $('#upCard').classList.toggle('locked', !S.scheme);
+  $('#lockNote').hidden = !!S.scheme;
+}
+$('#schemeCard').addEventListener('click', e => { const b = e.target.closest('[data-scheme]'); if (b) chooseScheme(b.dataset.scheme); });
 const STU_COLS = [['name', 'Student Name'], ['reg', 'Register Number'], ['attendance', 'Attendance %', 1], ['ktu', 'KTU Internal Marks', 1]];
 function renderStudents() {
   const sts = S.students;
@@ -1695,6 +1737,7 @@ $('#addStu').onclick = () => {
   const tr = $(`#stuTable tbody tr[data-i="${n - 1}"] input`); tr && tr.focus();
 };
 $('#to2').onclick = () => {
+  if (!S.scheme) { toast('Select the KTU scheme first.', 'bad'); return; }
   if (!S.maxConfirmed) { toast('Please confirm the maximum internal marks first.', 'bad'); $('#maxBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   showStep(2);
 };
@@ -1862,7 +1905,10 @@ function renderStep3() {
 }
 function updateCfgUI() {
   const c = S.cfg, chk = C.configCheck(c), m = S.meta;
-  $$('#quick button').forEach(b => b.classList.toggle('on', b.dataset.q === String(c.finalMax) || (b.dataset.q === 'custom' && ![20, 40, 60].includes(c.finalMax))));
+  const qk = schemeOf().quick;
+  $('#quick').innerHTML = qk.map(v => `<button data-q="${v}">${v} Marks${v === 60 ? ' (PBL)' : ''}</button>`).join('') + '<button data-q="custom">Custom</button>';
+  $$('#quick button').forEach(b => b.classList.toggle('on', b.dataset.q === String(c.finalMax) || (b.dataset.q === 'custom' && !qk.includes(c.finalMax))));
+  $('#resetCfg').textContent = 'Reset to ' + schemeOf().name + ' default';
   $('#detLbl').textContent = m.maxMarks ? `Detected from PDF: ${m.maxMarks}${m.maxSource ? ' (' + m.maxSource + ')' : ''}` : 'Not detected from the PDF — please confirm';
   $$('#distSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === c.dist));
   $('#customPctBox').hidden = c.dist !== 'custom';
@@ -1872,24 +1918,26 @@ function updateCfgUI() {
   $('#sumbar').innerHTML = `<div class="row" style="justify-content:space-between"><span class="small muted">Total of components</span><span class="big-total" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${isFinite(sum) ? +sum.toFixed(4) : '—'} <span style="font-size:15px;color:var(--faint)">/ ${c.finalMax}</span></span></div><div class="meter">${seg}</div><div class="legend">${COMP.map(([k, l, col]) => `<span><i style="background:${col}"></i>${esc(l.endsWith('Label') ? c[l] : l.replace(' weightage', ''))} ${isFinite(c[k]) ? c[k] : '?'}</span>`).join('')}</div>${ok ? `<div class="note ok" style="margin-top:12px">${ic('check')}<span>Components add up to the final internal maximum.</span></div>` : `<div class="note bad" style="margin-top:12px">${ic('alert')}<span>${chk.errs.length ? 'Every maximum must be a positive number.' : `The components add up to <b>${+sum.toFixed(4)}</b>, but the final internal maximum is <b>${c.finalMax}</b>. Adjust the components (difference ${+(c.finalMax - sum).toFixed(4)}).`}</span></div>`}`;
   const n = c.finalMax;
   let sn = '';
-  if (n !== 40) sn = `<div class="note warn">${ic('info')}<div><b>${n}-mark course.</b> KTU assessment structures for ${n === 60 ? '60-mark (PBL) courses' : n === 20 ? '20-mark courses' : 'this maximum'} vary — the 40-mark structure is not applied automatically. Enter the components from your course syllabus.${!ok ? `<div style="margin-top:8px"><button class="btn sm" id="suggest">Suggest a proportional structure (${+(5 * n / 40).toFixed(2)} + ${+(7.5 * n / 40).toFixed(2)} + ${+(7.5 * n / 40).toFixed(2)} + ${+(10 * n / 40).toFixed(2)} + ${+(10 * n / 40).toFixed(2)})</button></div>` : ''}</div></div>`;
+  const D0 = schemeOf().comps;
+  if (n !== D0.finalMax) sn = `<div class="note warn">${ic('info')}<div><b>${n}-mark course.</b> ${S.scheme === '2019' ? `The ${esc(schemeOf().name)} uses 50 marks — make sure this course really differs.` : `KTU assessment structures for ${n === 60 ? '60-mark (PBL) courses' : n === 20 ? '20-mark courses' : 'this maximum'} vary — the 40-mark structure is not applied automatically.`} Enter the components from your course syllabus.${!ok ? `<div style="margin-top:8px"><button class="btn sm" id="suggest">Suggest a proportional structure (${['attMax', 'a1Max', 'a2Max', 's1W', 's2W'].map(k => +(D0[k] * n / D0.finalMax).toFixed(2)).join(' + ')})</button></div>` : ''}</div></div>`;
   if (m.maxMarks && m.maxMarks !== n) sn += `<div class="note warn" style="margin-top:8px">${ic('alert')}<span>The PDF shows marks out of <b>${m.maxMarks}</b>, but the final maximum is set to <b>${n}</b>.</span></div>`;
   $('#schemeNote').innerHTML = sn;
-  const sg = $('#suggest'); if (sg) sg.onclick = () => { const f = n / 40; Object.assign(c, { attMax: 5 * f, a1Max: 7.5 * f, a2Max: 7.5 * f, s1W: 10 * f, s2W: 10 * f }); renderStep3(); toast('Suggested structure applied — please check it against your syllabus.'); };
+  const sg = $('#suggest'); if (sg) sg.onclick = () => { const f = n / D0.finalMax; ['attMax', 'a1Max', 'a2Max', 's1W', 's2W'].forEach(k => c[k] = +(D0[k] * f).toFixed(4)); renderStep3(); toast('Suggested structure applied — please check it against your syllabus.'); };
   const ex = c.s1Raw > 0 && isFinite(c.s1W) ? `Example: 32 / ${c.s1Raw} × ${c.s1W} = ${C.rounder(c)(32 / c.s1Raw * c.s1W).toFixed(+c.decimals)} converted marks.` : '';
   $('#convEx').textContent = ex;
   $('#to4').disabled = !ok;
   renderStepper();
 }
 $('#finalMax').oninput = e => { const v = numOrNull(e.target.value); if (v > 0) { S.cfg.finalMax = v; updateCfgUI(); touch(); } };
-$$('#quick button').forEach(b => b.onclick = () => {
-  const q = b.dataset.q, c = S.cfg;
+$('#quick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-q]'); if (!b) return;
+  const q = b.dataset.q, c = S.cfg, d = schemeOf().comps;
   if (q === 'custom') { $('#finalMax').focus(); $('#finalMax').select(); return; }
   c.finalMax = +q;
-  if (q === '40') Object.assign(c, { attMax: 5, a1Max: 7.5, a2Max: 7.5, s1W: 10, s2W: 10 });
+  if (+q === d.finalMax) Object.assign(c, d);
   renderStep3(); touch();
 });
-$('#resetCfg').onclick = () => { Object.assign(S.cfg, { finalMax: 40, attMax: 5, a1Max: 7.5, a2Max: 7.5, s1W: 10, s2W: 10, a1Label: 'Assignment 1', a2Label: 'Assignment 2', dist: 'equal', customPct: 50 }); renderStep3(); touch(); toast('2024 KTU default scheme restored'); };
+$('#resetCfg').onclick = () => { Object.assign(S.cfg, schemeOf().comps, { a1Label: 'Assignment 1', a2Label: 'Assignment 2', dist: 'equal', customPct: 50 }); renderStep3(); touch(); toast(schemeOf().name + ' defaults restored'); };
 $$('#distSeg button').forEach(b => b.onclick = () => { S.cfg.dist = b.dataset.d; updateCfgUI(); touch(); });
 $('#customPct').oninput = e => { S.cfg.customPct = +e.target.value; updateCfgUI(); touch(); };
 [['cS1Raw', 's1Raw'], ['cS2Raw', 's2Raw'], ['a1Raw', 'a1Raw'], ['a2Raw', 'a2Raw']].forEach(([id, k]) => $('#' + id).oninput = e => { const v = numOrNull(e.target.value); if (v > 0) { S.cfg[k] = v; updateCfgUI(); touch(); } });
@@ -1965,7 +2013,7 @@ const STATUS = { provisional: ['Provisional', 'warn'], verified: ['Verified', 'o
 function renderResults() {
   const { rows } = computeRows(); const c = S.cfg, m = S.meta;
   $('#rTitle').textContent = (m.courseCode ? m.courseCode + ' · ' : '') + (m.courseName || 'Student-wise CIE marks');
-  $('#rCourse').innerHTML = [m.college, m.branch, m.semester && 'Semester ' + m.semester, m.batch && 'Batch ' + m.batch, m.academicYear && 'AY ' + m.academicYear].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('') + `<span class="chip brand">Scheme ${c.attMax} + ${c.a1Max} + ${c.a2Max} + ${c.s1W} + ${c.s2W} = ${c.finalMax}</span>`;
+  $('#rCourse').innerHTML = [m.college, m.branch, m.semester && 'Semester ' + m.semester, m.batch && 'Batch ' + m.batch, m.academicYear && 'AY ' + m.academicYear].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('') + `<span class="chip brand">${esc(schemeOf().name)} · ${c.attMax} + ${c.a1Max} + ${c.a2Max} + ${c.s1W} + ${c.s2W} = ${c.finalMax}</span>`;
   const calc = rows.filter(x => x.r.total != null);
   const st = k => C.stats(calc.map(x => x.r[k]));
   const ktuS = C.stats(rows.map(x => x.st.ktu)), attP = C.stats(rows.map(x => x.st.attendance));
@@ -2199,7 +2247,7 @@ async function exportXlsx() {
     kv(4, 'Course Code', m.courseCode || '', 'Academic Year', m.academicYear || '');
     kv(5, 'Course Name', m.courseName || '', 'Semester', m.semester || ''); pw.getRow(5).height = 28;
     kv(6, 'Branch', m.branch || '', 'Batch', m.batch || ''); pw.getRow(6).height = 28;
-    kv(7, 'Scheme', `Attendance ${c.attMax} + ${c.a1Label} ${c.a1Max} + ${c.a2Label} ${c.a2Max} + Series 1 ${c.s1W} + Series 2 ${c.s2W} = ${c.finalMax}`, 'Total Students', rows.length); pw.getRow(7).height = 28;
+    kv(7, 'Scheme', `${schemeOf().name}: Attendance ${c.attMax} + ${c.a1Label} ${c.a1Max} + ${c.a2Label} ${c.a2Max} + Series 1 ${c.s1W} + Series 2 ${c.s2W} = ${c.finalMax}`, 'Total Students', rows.length); pw.getRow(7).height = 28;
     const hrow = pw.getRow(9); hrow.values = PH; hrow.height = 32;
     hrow.eachCell(cl => { cl.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } }; cl.fill = fill('FF1D4ED8'); cl.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cl.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }; });
     const pb = { top: { style: 'thin', color: { argb: 'FF8A94A6' } }, left: { style: 'thin', color: { argb: 'FF8A94A6' } }, bottom: { style: 'thin', color: { argb: 'FF8A94A6' } }, right: { style: 'thin', color: { argb: 'FF8A94A6' } } };
@@ -2237,7 +2285,7 @@ async function exportXlsx() {
   ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; ws.getCell('A1').fill = fill('FF1D4ED8'); ws.getRow(1).height = 26; ws.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
   ws.mergeCells(`A2:${lastCol}2`); ws.getCell('A2').value = [m.courseCode && m.courseName ? `${m.courseCode} – ${m.courseName}` : m.courseName, m.branch, m.semester && 'Semester ' + m.semester, m.batch && 'Batch ' + m.batch, m.academicYear && 'AY ' + m.academicYear].filter(Boolean).join('   |   ');
   ws.getCell('A2').font = { size: 11, color: { argb: 'FF334155' } };
-  ws.mergeCells(`A3:${lastCol}3`); ws.getCell('A3').value = `CIE scheme: Attendance ${c.attMax} + ${c.a1Label} ${c.a1Max} + ${c.a2Label} ${c.a2Max} + Series 1 ${c.s1W} + Series 2 ${c.s2W} = ${c.finalMax}.  Assignment values are derived from the KTU mark and are provisional until verified by the faculty member.`;
+  ws.mergeCells(`A3:${lastCol}3`); ws.getCell('A3').value = `${schemeOf().name}: Attendance ${c.attMax} + ${c.a1Label} ${c.a1Max} + ${c.a2Label} ${c.a2Max} + Series 1 ${c.s1W} + Series 2 ${c.s2W} = ${c.finalMax}.  Assignment values are derived from the KTU mark and are provisional until verified by the faculty member.`;
   ws.getCell('A3').font = { italic: true, size: 9.5, color: { argb: 'FF64748B' } };
   const hr = ws.getRow(5); hr.values = heads; hr.height = 34;
   hr.eachCell(cell => { cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; cell.fill = fill(BL); cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; cell.border = border; });
@@ -2288,7 +2336,7 @@ async function exportXlsx() {
   // Sheet 3
   const s3 = wb.addWorksheet('Configuration'); s3.getColumn(1).width = 38; s3.getColumn(2).width = 48;
   s3.mergeCells('A1:B1'); s3.getCell('A1').value = 'Assessment configuration'; s3.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; s3.getCell('A1').fill = fill('FF1D4ED8'); s3.getRow(1).height = 26; s3.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
-  const cfgRows = [['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
+  const cfgRows = [['KTU scheme', schemeOf().name], ['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
   cfgRows.forEach((v, k) => { const row = s3.getRow(3 + k); row.values = v; if (v[0]) { row.getCell(1).font = { bold: true }; row.getCell(1).border = border; row.getCell(2).border = border; row.getCell(2).alignment = { horizontal: 'left', wrapText: true }; } });
   const buf = await wb.xlsx.writeBuffer();
   await saveFile(fileBase() + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -2334,7 +2382,7 @@ async function exportPdf() {
 
   // ---- Section 1: CIE marks
   band(m.college || 'Continuous Internal Evaluation', 'Continuous Internal Evaluation (CIE) — Student-wise Marks Report', 'blue');
-  let y = tiles([['Course', [m.courseCode, m.courseName].filter(Boolean).join(' – ')], ['Branch', m.branch], ['Semester / Batch', [m.semester, m.batch && 'Batch ' + m.batch].filter(Boolean).join(' · ')], ['Academic year', m.academicYear], ['Scheme', `${c.attMax} + ${c.a1Max} + ${c.a2Max} + ${c.s1W} + ${c.s2W} = ${c.finalMax}`]], 'blue', 31) + 4;
+  let y = tiles([['Course', [m.courseCode, m.courseName].filter(Boolean).join(' – ')], ['Branch', m.branch], ['Semester / Batch', [m.semester, m.batch && 'Batch ' + m.batch].filter(Boolean).join(' · ')], ['Academic year', m.academicYear], ['Scheme', `${S.scheme || '2024'}: ${c.attMax} + ${c.a1Max} + ${c.a2Max} + ${c.s1W} + ${c.s2W} = ${c.finalMax}`]], 'blue', 31) + 4;
   const ktuS = C.stats(rows.map(x => x.st.ktu)), attS = C.stats(rows.map(x => x.st.attendance));
   const ver = rows.filter(x => x.status === 'verified').length, rev = rows.filter(x => x.status === 'invalid' || x.status === 'missing').length;
   y = section(y, 'Student-wise CIE marks', 'blue');
@@ -2659,7 +2707,7 @@ async function exportSplit(btn) {
 
 /* ================= history ================= */
 const HKEY = 'ktucie.history';
-const snapshot = () => ({ id: S.id, savedAt: new Date().toISOString(), demo: S.demo, fileName: S.fileName, fileSize: S.fileSize, pages: S.pages, method: S.method, meta: S.meta, students: S.students, maxConfirmed: S.maxConfirmed, paste: { rows: S.paste.rows, withReg: S.paste.withReg }, cfg: S.cfg, match: S.match, ov: S.ov, verified: S.verified, analysed: S.analysed, downloaded: S.downloaded, qp: { ...S.qp, papers: { s1: { ...S.qp.papers.s1, status: S.qp.papers.s1.status === 'analysing' ? 'none' : S.qp.papers.s1.status }, s2: { ...S.qp.papers.s2, status: S.qp.papers.s2.status === 'analysing' ? 'none' : S.qp.papers.s2.status } } } });
+const snapshot = () => ({ id: S.id, savedAt: new Date().toISOString(), demo: S.demo, scheme: S.scheme, fileName: S.fileName, fileSize: S.fileSize, pages: S.pages, method: S.method, meta: S.meta, students: S.students, maxConfirmed: S.maxConfirmed, paste: { rows: S.paste.rows, withReg: S.paste.withReg }, cfg: S.cfg, match: S.match, ov: S.ov, verified: S.verified, analysed: S.analysed, downloaded: S.downloaded, qp: { ...S.qp, papers: { s1: { ...S.qp.papers.s1, status: S.qp.papers.s1.status === 'analysing' ? 'none' : S.qp.papers.s1.status }, s2: { ...S.qp.papers.s2, status: S.qp.papers.s2.status === 'analysing' ? 'none' : S.qp.papers.s2.status } } } });
 let saveT;
 function saveHistory(now) {
   if (!lsOK || !S.analysed) return;
@@ -2674,6 +2722,7 @@ function saveHistory(now) {
 function touch() { if (S.analysed) saveHistory(false); }
 function loadSnapshot(h) {
   S = { ...fresh(), ...JSON.parse(JSON.stringify(h)), qp: h.qp ? JSON.parse(JSON.stringify(h.qp)) : blankQp(), paste: { rows: h.paste.rows, withReg: h.paste.withReg, notes: [], lastRaw: null, lastDet: null }, cfg: { ...C.DEFAULT_CFG, ...h.cfg } };
+  if (!S.scheme) S.scheme = '2024';
   C.validateStudents(S.students); pdfDoc = null;
   Object.assign(tbl, { q: '', filter: 'all', page: 1 }); $('#q').value = '';
   S.step = S.analysed ? 5 : 1; go('new');
@@ -2709,8 +2758,11 @@ function renderDashboard() {
 
 /* ================= settings ================= */
 let draft = null;
+let setScheme = '2024';
 function renderSettings() {
-  draft = userDefaults();
+  draft = userDefaults(setScheme);
+  $('#setSeg').innerHTML = ['2024', '2019'].map(k => [k, SCHEMES[k]]).map(([k, v]) => `<button data-ss="${k}" class="${k === setScheme ? 'on' : ''}">${v.name}</button>`).join('');
+  $('#setReset').textContent = 'Restore ' + SCHEMES[setScheme].name + ' defaults';
   $('#setComp').innerHTML = `<div class="row" style="justify-content:space-between;margin-top:6px"><label class="f" for="sFinal" style="margin:0">Final internal maximum</label><input class="in" id="sFinal" type="number" min="1" step="0.5" value="${draft.finalMax}" style="width:110px;text-align:right;font-weight:700"></div><table class="comp">${compTableHtml(draft, 's')}</table><div id="sSum" class="small" style="margin-top:10px"></div>`;
   $('#setOther').innerHTML = `<div class="grid2"><div><label class="f" for="sS1">Series 1 raw maximum</label><input class="in" id="sS1" type="number" value="${draft.s1Raw}"></div><div><label class="f" for="sS2">Series 2 raw maximum</label><input class="in" id="sS2" type="number" value="${draft.s2Raw}"></div><div><label class="f" for="sDist">Assignment distribution</label><select class="in" id="sDist"><option value="equal">Equal</option><option value="proportional">By maximums</option><option value="custom">Custom %</option></select></div><div><label class="f" for="sPct">Custom share for assignment 1 (%)</label><input class="in" id="sPct" type="number" min="0" max="100" value="${draft.customPct}"></div><div><label class="f" for="sDec">Decimal precision</label><select class="in" id="sDec">${[0, 1, 2, 3].map(v => `<option ${+draft.decimals === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div><label class="f" for="sRound">Rounding rule</label><select class="in" id="sRound"><option value="half-up">Nearest (half up)</option><option value="half">Nearest 0.5</option><option value="up">Always up</option><option value="down">Always down</option><option value="none">No rounding</option></select></div><div><label class="f" for="sA1R">Assignment 1 original scale</label><input class="in" id="sA1R" type="number" value="${draft.a1Raw}"></div><div><label class="f" for="sA2R">Assignment 2 original scale</label><input class="in" id="sA2R" type="number" value="${draft.a2Raw}"></div></div>${lsOK ? '' : `<div class="note warn" style="margin-top:12px">${ic('alert')}<span>This browser view cannot store settings; defaults will reset when the page closes.</span></div>`}`;
   $('#sDist').value = draft.dist; $('#sRound').value = draft.rounding;
@@ -2725,9 +2777,10 @@ $('#setSave').onclick = () => {
   g('sS1', 's1Raw'); g('sS2', 's2Raw'); g('sPct', 'customPct'); g('sA1R', 'a1Raw'); g('sA2R', 'a2Raw');
   draft.dist = $('#sDist').value; draft.decimals = +$('#sDec').value; draft.rounding = $('#sRound').value;
   if (!C.configCheck(draft).ok) { toast('The components must add up to the final internal maximum.', 'bad'); return; }
-  if (LS.set('ktucie.defaults', draft)) toast('Defaults saved. They apply to new analyses.', 'ok'); else toast('Settings could not be stored in this browser view.', 'bad');
+  if (LS.set(SCHEMES[setScheme].key, draft)) toast('Defaults saved. They apply to new analyses.', 'ok'); else toast('Settings could not be stored in this browser view.', 'bad');
 };
-$('#setReset').onclick = () => { try { localStorage.removeItem('ktucie.defaults'); } catch {} renderSettings(); toast('2024 KTU defaults restored'); };
+$('#setReset').onclick = () => { try { localStorage.removeItem(SCHEMES[setScheme].key); } catch {} renderSettings(); toast(SCHEMES[setScheme].name + ' defaults restored'); };
+$('#setSeg').addEventListener('click', e => { const b = e.target.closest('[data-ss]'); if (b) { setScheme = b.dataset.ss; renderSettings(); } });
 
 /* ================= demo ================= */
 $('#btnDemo').onclick = () => {
@@ -2743,7 +2796,7 @@ $('#btnDemo').onclick = () => {
   S.paste.rows = names.map((n, i) => ({ name: pasteName[n] || n, reg: '', s1: s1[i], s2: s2[i] })).filter(r => r.name !== 'ANJALI SURESH');
   S.paste.rows.push({ name: 'ALEX GEORGE', reg: '', s1: '29', s2: '31' });
   S.paste.rows.push(blankRow(), blankRow());
-  S.step = 1; resetUploadUI(); go('new');
+  S.scheme = '2024'; S.step = 1; resetUploadUI(); go('new');
   toast('Demo class loaded — fictional students. Walk through the steps.');
 };
 

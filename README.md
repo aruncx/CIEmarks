@@ -6,9 +6,9 @@ Designed & developed by **Arun Xavier**, Dept. of EEE, Vidya Academy of Science 
 
 ## What it does
 
-1. **Upload the KTU PDF**: the *Student Examination Eligibility Report* from the KTU portal. Student names, register numbers, attendance %, internal marks and course details are read automatically, across all pages.
+1. **Choose the scheme**: KTU 2024 (40 marks: Attendance 5, Assignments 7.5 + 7.5, Series Tests 10 + 10) or KTU 2019 (50 marks: Attendance 10, Assignment/Quiz/Course project 15, Continuous Assessment Tests 12.5 + 12.5). Then **upload the KTU PDF**: the *Student Examination Eligibility Report* from the KTU portal. Student names, register numbers, attendance %, internal marks and course details are read automatically, across all pages.
 2. **Papers & Marks**: upload the Series Test 1 and Series Test 2 question papers (PDF or Word .docx). Questions, marks, sub-questions, Part A / Part B and OR choices are detected, and you confirm the pattern. Then paste the Series marks straight from Excel (Register No. | Name | Series 1 | Series 2).
-3. **Configure**: the 2024 KTU scheme (Attendance 5 + Assignments 7.5 + 7.5 + Series 10 + 10 = 40) is built in; 20 and 60-mark courses can be configured. You also choose how absentees and mismatched marks are handled.
+3. **Configure**: the chosen scheme's split is filled in automatically and can be adjusted; 20 and 60-mark (PBL) courses can be configured under the 2024 scheme. You also choose how absentees and mismatched marks are handled.
 4. **Match students**: by register number, then by name. Spelling differences are offered for confirmation.
 5. **Review, edit & verify**: an editable student-wise table with search, filters, sorting and summary charts.
 6. **Question-wise split-up**: each student's Series 1 and Series 2 marks are split across the questions. OR choices share one column, and questions without marks are left blank.
