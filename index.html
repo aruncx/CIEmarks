@@ -335,8 +335,15 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .opts{display:grid;gap:8px}
 .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
-.opt:has(input:checked){border-color:var(--brand);background:var(--brandsoft)}
-.opt input{margin-top:3px;accent-color:var(--brand);width:16px;height:16px;flex:none}
+.opt:has(input[name=smode]:checked){border-color:var(--brand);background:var(--brandsoft)}
+.opt{flex-direction:column;cursor:default}
+.optl{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.optl>input{margin-top:3px;accent-color:var(--brand);width:16px;height:16px;flex:none}
+.asrc{display:none;gap:6px;margin:10px 0 2px 26px}
+.opt:has(input[name=smode][value=derive]:checked) .asrc{display:grid}
+.optl.mini{font-size:13.5px;padding:6px 8px;border-radius:8px}
+.optl.mini:has(input:checked){background:var(--surface)}
+.pctin{width:74px;min-height:34px;padding:4px 8px;text-align:right;display:inline-block;margin:0 2px}
 .opt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
 .sec-h{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px;flex-wrap:wrap}
 .sec-n{width:28px;height:28px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
@@ -372,9 +379,15 @@ td.bad-c{background:var(--badsoft)!important}td.warn-c{background:var(--warnsoft
           <b class="h3">Series marks &amp; absentees</b>
           <p class="small muted" style="margin:4px 0 10px">How the pasted Series marks are matched to each student's KTU internal mark.</p>
           <div class="opts" id="smode">
-            <label class="opt"><input type="radio" name="smode" value="reconcile"><span><b>Match the KTU mark where needed</b> <span class="chip brand">recommended</span><small>Pasted marks are kept when they fit. If the KTU mark can't be reached with them, or the student was absent (AB, -1, .1 or blank), Series marks are worked out as KTU − attendance − assignment, shared between the two tests by the student's performance.</small></span></label>
-            <label class="opt"><input type="radio" name="smode" value="derive"><span><b>Always work out Series marks from the KTU mark</b><small>Assignments at full marks; the rest of the KTU mark is shared between Series 1 and 2 by performance.</small></span></label>
-            <label class="opt"><input type="radio" name="smode" value="asis"><span><b>Use pasted marks exactly</b><small>Nothing is changed. Absentees and mismatches are flagged for review.</small></span></label>
+            <div class="opt"><label class="optl"><input type="radio" name="smode" value="derive"><span><b>Work out Series marks from the KTU mark</b> <span class="chip brand">recommended</span><small id="smDerive"></small></span></label>
+              <div class="asrc" id="asrcBox">
+                <label class="optl mini"><input type="radio" name="asrc" value="entered"><span><span class="wC">Assignment</span> marks: <b>use the entered marks</b><small>If a student has no entered mark, the percentage below is used.</small></span></label>
+                <label class="optl mini"><input type="radio" name="asrc" value="pct"><span><span class="wC">Assignment</span> marks: <b>award a fixed percentage</b> <input class="in pctin" id="asgPct" type="number" min="60" max="100" step="1" inputmode="numeric" aria-label="Percentage"> %<small>Every student gets this percentage of the <span class="wL">assignment</span> maximum (60–100%).</small></span></label>
+                <div class="small" id="asgEx" style="padding:8px 10px;border-radius:8px;background:var(--surface)"></div>
+              </div>
+            </div>
+            <div class="opt"><label class="optl"><input type="radio" name="smode" value="reconcile"><span><b>Match the KTU mark where needed</b><small id="smRec"></small></span></label></div>
+            <div class="opt"><label class="optl"><input type="radio" name="smode" value="asis"><span><b>Use pasted marks exactly</b><small>Nothing is changed. Absentees and mismatches are flagged for review.</small></span></label></div>
           </div>
         </div>
         <div class="card pad">
@@ -978,7 +991,7 @@ const Core = (() => {
   const DEFAULT_CFG = {
     finalMax: 40, attMax: 5, a1Max: 7.5, a2Max: 7.5, s1W: 10, s2W: 10, s1Raw: 40, s2Raw: 40,
     a1Raw: 10, a2Raw: 10, pjRaw: 30, pbl: false, a1Label: 'Assignment 1', a2Label: 'Assignment 2',
-    dist: 'equal', customPct: 50, decimals: 2, rounding: 'half-up', seriesMode: 'reconcile'
+    dist: 'equal', customPct: 50, decimals: 2, rounding: 'half-up', seriesMode: 'derive', asgSource: 'entered', asgPct: 90
   };
 
   function rounder(cfg) {
@@ -1012,7 +1025,9 @@ const Core = (() => {
   function deriveSeries(ktu, att, P, cfg, mode, R, asgP) {
     const K = ['s1', 's2'], W = { s1: cfg.s1W, s2: cfg.s2W }, RAW = { s1: cfg.s1Raw, s2: cfg.s2Raw };
     const amaxFull = fix(cfg.a1Max + cfg.a2Max), ok = k => P[k].state === 'ok';
-    const amax = asgP != null && (mode === 'derive' || !(ok('s1') && ok('s2'))) ? Math.min(asgP, amaxFull) : amaxFull;
+    const pctAsg = fix(amaxFull * Math.max(0, Math.min(100, cfg.asgPct ?? 100)) / 100);
+    const amax = mode === 'derive' ? (cfg.asgSource === 'pct' || asgP == null ? pctAsg : Math.min(asgP, amaxFull))
+      : asgP != null && !(ok('s1') && ok('s2')) ? Math.min(asgP, amaxFull) : amaxFull;
     const conv = (k, v) => R(v / RAW[k] * W[k]);
     const pct = k => ok(k) ? P[k].v / RAW[k] : null;
     let keep = {}, C;
@@ -1026,7 +1041,13 @@ const Core = (() => {
     } else C = ktu - att - amax;
     C = Math.max(0, Math.min(W.s1 + W.s2, C));
     const c = {};
-    if (keep.s1 || keep.s2) {
+    if (mode === 'derive' && ok('s1') !== ok('s2')) {
+      // one test written, the other absent: keep the written test's real mark when the KTU share allows it
+      const k = ok('s1') ? 's1' : 's2', o = k === 's1' ? 's2' : 's1';
+      if (conv(k, P[k].v) <= C + 1e-9) keep[k] = true; else { keep = {}; c[k] = C; c[o] = 0; }
+    }
+    if (c.s1 != null && c.s2 != null) { /* already set */ }
+    else if (keep.s1 || keep.s2) {
       const k = keep.s1 ? 's1' : 's2', o = k === 's1' ? 's2' : 's1';
       c[k] = conv(k, P[k].v); c[o] = Math.max(0, Math.min(W[o], C - c[k]));
     } else {
@@ -1048,7 +1069,7 @@ const Core = (() => {
     const which = {}; K.forEach(k => { which[k] = !keep[k] && !(ok(k) && P[k].v === raw[k]); });
     if (!which.s1 && !which.s2) return null;
     const show = k => ok(k) ? P[k].v : P[k].state === 'absent' ? 'AB' : 'blank';
-    const note = K.filter(k => which[k]).map(k => `${k === 's1' ? 'Series 1' : 'Series 2'} ${show(k)} → ${raw[k]}`).join(', ') + (mode === 'derive' ? ' (derived from KTU mark)' : ' (to match KTU mark)');
+    const note = K.filter(k => which[k]).map(k => `${k === 's1' ? 'Series 1' : 'Series 2'} ${show(k)} → ${raw[k]}`).join(', ') + (mode === 'derive' ? ' (from KTU mark)' : ' (to match KTU mark)');
     return { vals: raw, which, note };
   }
 
@@ -1090,7 +1111,7 @@ const Core = (() => {
         P[k] = p;
       });
       if (!err.length) {
-        const mode = cfg.seriesMode || 'reconcile';
+        const mode = cfg.seriesMode || 'derive';
         let use = { s1: P.s1.state === 'ok' ? P.s1.v : null, s2: P.s2.state === 'ok' ? P.s2.v : null };
         const locked = ov.s1 != null || ov.s2 != null;
         if (mode !== 'asis' && !locked && isNum(st.ktu) && r.att != null) {
@@ -1107,7 +1128,7 @@ const Core = (() => {
     }
     if (need.length || err.length) { r.flags = [...need, ...err]; r.status = err.length ? 'invalid' : 'missing'; return r; }
     r.asg = R(st.ktu - r.att - r.s1c - r.s2c);
-    const PA = pastedAsg(pr, cfg, R), mode = cfg.seriesMode || 'reconcile';
+    const PA = pastedAsg(pr, cfg, R), mode = cfg.seriesMode || 'derive';
     r.asgPasted = PA.total != null ? PA : null;
     if (ov.a1 == null && ov.a2 == null && PA.total != null) {
       if (mode === 'asis' || Math.abs(PA.total - r.asg) <= 0.005) { r.a1 = PA.c1; r.a2 = PA.c2; r.asgActual = true; }
@@ -1132,7 +1153,7 @@ const Core = (() => {
     const amax = fix(cfg.a1Max + cfg.a2Max);
     const ceiling = fix(r.att + amax + cfg.s1W + cfg.s2W);
     if (r.asg < 0) err.push(`Negative assignment balance (${r.asg})`);
-    else if (r.asg > amax && st.ktu > ceiling + 1e-9 && (cfg.seriesMode || 'reconcile') !== 'asis') err.push(`KTU mark ${st.ktu} is more than attendance ${r.att} + full assignment ${amax} + full Series ${fix(cfg.s1W + cfg.s2W)} = ${ceiling}. Check the attendance marks (edit the Attendance cell)`);
+    else if (r.asg > amax && st.ktu > ceiling + 1e-9 && (cfg.seriesMode || 'derive') !== 'asis') err.push(`KTU mark ${st.ktu} is more than attendance ${r.att} + full assignment ${amax} + full Series ${fix(cfg.s1W + cfg.s2W)} = ${ceiling}. Check the attendance marks (edit the Attendance cell)`);
     else if (r.asg > amax) err.push(`Assignment balance ${r.asg} exceeds ${amax}`);
     if (r.a1 < 0) err.push(cfg.a1Label + ' is negative');
     else if (r.a1 > cfg.a1Max + 1e-9) err.push(`${cfg.a1Label} ${r.a1} exceeds ${cfg.a1Max}`);
@@ -1984,14 +2005,28 @@ function renderStep3() {
   $('#cS1Raw').value = c.s1Raw; $('#cS2Raw').value = c.s2Raw; $('#a1Raw').value = c.a1Raw; $('#a2Raw').value = c.a2Raw;
   $('#decimals').value = c.decimals; $('#rounding').value = c.rounding; $('#customPct').value = c.customPct;
   $('#distCard').hidden = !!c.pbl;
-  const W = c.pbl ? 'project' : 'assignment', Wc = c.pbl ? 'Project' : 'Assignments';
-  const sm = $$('#smode .opt small');
-  sm[0].textContent = `Pasted marks are kept when they fit. If the KTU mark can't be reached with them, or the student was absent (AB, -1, .1 or blank), Series marks are worked out as KTU − attendance − ${W}, shared between the two tests by the student's performance.`;
-  sm[1].textContent = `${Wc} at ${c.pbl ? 'its' : 'their'} entered marks (or full marks if not entered); the rest of the KTU mark is shared between Series 1 and 2 by performance.`;
-  $$('#smode input').forEach(i => { i.checked = i.value === (c.seriesMode || 'reconcile'); i.onchange = () => { c.seriesMode = i.value; touch(); }; });
+  const W = c.pbl ? 'project' : 'assignment';
+  $('#smDerive').textContent = `Series 1 + Series 2 = KTU mark − attendance − ${W}. The remainder is shared between the two tests in the ratio of each student's entered Series marks, then converted back to marks out of the paper's maximum. If a student missed one test, the test they wrote keeps its mark and the absent test gets the rest.`;
+  $('#smRec').textContent = `Pasted Series marks are kept when they fit; the ${W} takes whatever is left. Series marks are worked out only when the KTU mark can't be reached with them, or the student was absent (AB, -1, .1 or blank).`;
+  $$('#smode .wC').forEach(e => e.textContent = c.pbl ? 'Project' : 'Assignment'); $$('#smode .wL').forEach(e => e.textContent = W);
+  $$('#asrcBox input[name=asrc]').forEach(i => { i.checked = i.value === (c.asgSource || 'entered'); i.onchange = () => { c.asgSource = i.value; asgExample(); touch(); }; });
+  $('#asgPct').value = c.asgPct ?? 90;
+  $('#asgPct').oninput = e => { const v = numOrNull(e.target.value); if (v != null && v >= 60 && v <= 100) { c.asgPct = v; e.target.style.borderColor = ''; asgExample(); touch(); } else e.target.style.borderColor = 'var(--bad)'; };
+  $('#asgPct').onchange = e => { const v = numOrNull(e.target.value); if (v == null || v < 60 || v > 100) { e.target.value = c.asgPct ?? 90; e.target.style.borderColor = ''; toast('Enter a percentage between 60 and 100.', 'bad'); } };
+  asgExample();
+  $$('#smode input[name=smode]').forEach(i => { i.checked = i.value === (c.seriesMode || 'derive'); i.onchange = () => { c.seriesMode = i.value; touch(); }; });
   $$('#compTable [data-c]').forEach(i => i.oninput = () => { const v = numOrNull(i.value); c[i.dataset.c] = v == null ? NaN : v; updateCfgUI(); touch(); });
   $$('#compTable [data-lbl]').forEach(i => i.oninput = () => { c[i.dataset.lbl] = i.value || (i.dataset.lbl === 'a1Label' ? 'Assignment 1' : 'Assignment 2'); touch(); });
   updateCfgUI();
+}
+function asgExample() {
+  const c = S.cfg, el = $('#asgEx'); if (!el) return;
+  const amax = c.a1Max + c.a2Max, W = c.pbl ? 'project' : 'assignment', R = C.rounder(c);
+  const att = R(87 / 100 * c.attMax), ktu = Math.round(c.finalMax * 0.8);
+  const asg = c.asgSource === 'pct' ? R(amax * (c.asgPct ?? 90) / 100) : null;
+  const ser = asg == null ? null : R(ktu - att - asg);
+  el.innerHTML = asg == null ? `Example: KTU ${ktu}, attendance 87% → ${att}. With entered ${W} marks of, say, ${c.pbl ? '24/' + c.pjRaw : '8/' + c.a1Raw + ' + 7/' + c.a2Raw}, Series 1 + 2 = ${ktu} − ${att} − ${W} = the rest, shared by the student's Series performance.`
+    : `Example: KTU ${ktu}, attendance 87% → ${att}, ${W} ${c.asgPct}% of ${amax} = <b>${asg}</b>, so Series 1 + Series 2 = ${ktu} − ${att} − ${asg} = <b>${ser}</b> out of ${c.s1W + c.s2W}.`;
 }
 function updateCfgUI() {
   const c = S.cfg, chk = C.configCheck(c), m = S.meta;
@@ -2371,7 +2406,7 @@ async function exportXlsx() {
   const rawOf = (x, k) => { if (!x.pr) return null; const p = C.parseMark(x.pr[k]); return p.state === 'ok' ? p.v : p.state === 'absent' ? 'AB' : null; };
   const PBL = !!c.pbl;
   const FC = [
-    { h: 'Sl. No.', v: x => x.sl, w: 8, t: 'c' }, { h: 'Student Name', v: x => x.st.name, w: 36 }, { h: 'Register Number', v: x => x.st.reg, w: 16 },
+    { h: 'Sl. No.', v: x => x.sl, w: 8, t: 'c' }, { h: 'Register Number', v: x => x.st.reg, w: 16 }, { h: 'Student Name', v: x => x.st.name, w: 36 },
     { h: 'Attendance %', v: x => x.st.attendance, w: 12, f: '0.0' }, { h: `Final KTU Internal Marks (/${c.finalMax})`, v: x => x.st.ktu, w: 14, f: 'General' },
     { h: `Attendance Marks (/${c.attMax})`, v: x => x.r.att, w: 13 },
     ...(PBL ? [
@@ -2443,7 +2478,7 @@ async function exportXlsx() {
   // Sheet 3
   const s3 = wb.addWorksheet('Configuration'); s3.getColumn(1).width = 38; s3.getColumn(2).width = 48;
   s3.mergeCells('A1:B1'); s3.getCell('A1').value = 'Assessment configuration'; s3.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } }; s3.getCell('A1').fill = fill('FF1D4ED8'); s3.getRow(1).height = 26; s3.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
-  const cfgRows = [['KTU scheme', schemeOf().name + (c.pbl ? ' — PBL course (Project instead of assignments)' : '')], ...(c.pbl ? [['Project maximum (weightage)', c.a1Max], ['Project marks entered out of', c.pjRaw]] : [['Assignment 1 marks entered out of', c.a1Raw], ['Assignment 2 marks entered out of', c.a2Raw]]), ['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
+  const cfgRows = [['KTU scheme', schemeOf().name + (c.pbl ? ' — PBL course (Project instead of assignments)' : '')], ['Series marks method', { derive: 'Worked out from the KTU mark (KTU − attendance − ' + (c.pbl ? 'project' : 'assignment') + ')', reconcile: 'Match the KTU mark where needed', asis: 'Pasted marks used exactly' }[c.seriesMode || 'derive']], ...((c.seriesMode || 'derive') === 'derive' ? [[(c.pbl ? 'Project' : 'Assignment') + ' mark source', c.asgSource === 'pct' ? `Fixed ${c.asgPct}% of the maximum` : `Entered marks (${c.asgPct}% where none entered)`]] : []), ...(c.pbl ? [['Project maximum (weightage)', c.a1Max], ['Project marks entered out of', c.pjRaw]] : [['Assignment 1 marks entered out of', c.a1Raw], ['Assignment 2 marks entered out of', c.a2Raw]]), ['Final internal assessment maximum', c.finalMax], ['Attendance maximum', c.attMax], [`${c.a1Label} maximum`, c.a1Max], [`${c.a2Label} maximum`, c.a2Max], ['Combined assignment maximum', c.a1Max + c.a2Max], ['Series Test 1 raw maximum', c.s1Raw], ['Series Test 1 weightage', c.s1W], ['Series Test 2 raw maximum', c.s2Raw], ['Series Test 2 weightage', c.s2W], ['Assignment 1 original scale', c.a1Raw], ['Assignment 2 original scale', c.a2Raw], ['Assignment distribution', c.dist === 'equal' ? 'Equal (50% / 50%)' : c.dist === 'proportional' ? `Proportional to maximums (${(C.splitPct(c) * 100).toFixed(1)}% / ${(100 - C.splitPct(c) * 100).toFixed(1)}%)` : `Custom (${c.customPct}% / ${100 - c.customPct}%)`], ['Decimal places', c.decimals], ['Rounding rule', { 'half-up': 'Nearest (half up)', half: 'Nearest 0.5', up: 'Always up', down: 'Always down', none: 'No rounding' }[c.rounding]], ['', ''], ['College', m.college], ['Course code', m.courseCode], ['Course name', m.courseName], ['Branch', m.branch], ['Semester', m.semester], ['Batch', m.batch], ['Academic year', m.academicYear], ['Source PDF', S.demo ? 'Demo data (fictional)' : S.fileName], ['Maximum marks detected from', m.maxSource || '—'], ['Generated on', new Date().toLocaleString('en-IN')], ['', ''], ['Formulas', ''], ['Attendance marks', 'Attendance % ÷ 100 × Attendance maximum'], ['Series converted', 'Actual mark ÷ raw maximum × weightage'], ['Assignment balance', 'KTU mark − Attendance − Series 1 − Series 2'], ['Assignment split', 'Assignment 1 = balance × share; Assignment 2 = balance − Assignment 1'], ['Note', 'KTU internal marks and series marks are actual examination marks and are not modified. Derived assignment allocations are provisional until verified by the faculty member.']];
   cfgRows.forEach((v, k) => { const row = s3.getRow(3 + k); row.values = v; if (v[0]) { row.getCell(1).font = { bold: true }; row.getCell(1).border = border; row.getCell(2).border = border; row.getCell(2).alignment = { horizontal: 'left', wrapText: true }; } });
   // Last sheet: calculation notes (kept out of the printable sheets)
   {
@@ -2453,7 +2488,11 @@ async function exportXlsx() {
     const para = (r, txt, color) => { nt.mergeCells(`A${r}:F${r}`); const cl = nt.getCell(`A${r}`); cl.value = txt; cl.font = { size: 10, color: { argb: color || 'FF334155' } }; cl.alignment = { wrapText: true, vertical: 'top' }; nt.getRow(r).height = Math.max(16, Math.ceil(txt.length / 150) * 15); };
     let r = 3;
     para(r++, `${schemeOf().name}${c.pbl ? ' (PBL course)' : ''}: ${schemeLine(c)}.`);
-    para(r++, `Attendance marks = attendance % ÷ 100 × ${c.attMax}. Series marks are converted to their weightage (mark ÷ maximum × weightage). ${c.pbl ? 'Project' : 'Assignment'} marks = KTU mark − attendance − Series marks${c.pbl ? '' : ', shared between Assignment 1 and 2 according to the entered assignment marks where available'}.`);
+    const Wn = c.pbl ? 'project' : 'assignment', md = c.seriesMode || 'derive';
+    para(r++, `Attendance marks = attendance % ÷ 100 × ${c.attMax}. ` + (md === 'derive'
+      ? `Series 1 + Series 2 = KTU mark − attendance − ${Wn} (${c.asgSource === 'pct' ? `${c.asgPct}% of ${c.a1Max + c.a2Max} for every student` : `entered ${Wn} marks; ${c.asgPct}% of ${c.a1Max + c.a2Max} where none was entered`}), shared between the two tests in the ratio of the entered Series marks.`
+      : md === 'reconcile' ? `Entered Series marks are kept where they fit; ${Wn} = KTU mark − attendance − Series marks. Series marks are worked out from the KTU mark only where they could not fit or the student was absent.`
+      : 'All marks are used exactly as entered.'));
     const pend = rows.filter(x => x.status === 'provisional' && !x.r.asgActual).length;
     if (pend) para(r++, `${pend} record(s) contain ${c.pbl ? 'project' : 'assignment'} marks worked out from the KTU internal mark and not yet verified by the faculty member.`, 'FFB45309');
     if (splitReady()) para(r++, 'Series Test question-wise marks are generated by splitting each student\'s Series total across the questions of the question paper. Totals are the Series marks used in the CIE calculation; OR alternatives share one column; a blank cell means no marks for that question.');
