@@ -1381,7 +1381,7 @@ const QP = (() => {
         const sig = res.vals.join(',');
         if (!seen.has(sig) || t === 11) { seen.add(sig); break; }
       }
-      out[s.id] = res.err ? { err: res.err } : { vals: res.vals };
+      out[s.id] = res.err ? { err: res.err, t: s.total } : { vals: res.vals, t: s.total };
     });
     return out;
   }
@@ -2341,6 +2341,7 @@ const fileBase = () => {
   return ['CIE', sem, code].filter(Boolean).join(' ').replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'CIE Marks';
 };
 async function doExport(kind, btn) {
+  syncSplit();
   if (!S.analysed) { toast('Review the marks first.', 'bad'); return; }
   if (S.qp.gen && (S.qp.genSig !== structSig() || (() => { const V = splitValidation(); return V.s1.errors + V.s2.errors; })())) { toast('Fix or regenerate the split-up before downloading.', 'bad'); return; }
   const old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Preparing…';
@@ -2780,7 +2781,27 @@ function splitValidation() {
   });
   return out;
 }
+// Keep the split-up in step with the Series totals: any student whose Series mark changed gets a fresh split.
+function syncSplit() {
+  if (!S.qp.gen || S.qp.genSig !== structSig()) return 0;
+  let changed = 0;
+  ['s1', 's2'].forEach(sk => {
+    const c = qpStruct(sk), g = S.qp.gen[sk] = S.qp.gen[sk] || {};
+    const sts = splitStudents(sk), ids = new Set();
+    sts.forEach(st => {
+      ids.add(st.id);
+      if (st.total == null) { if (g[st.id]) { delete g[st.id]; changed++; } return; }
+      const e = g[st.id];
+      if (!e || e.t !== st.total) { g[st.id] = QP.generate([st], c.eff, S.qp.inc, S.qp.seed + '|' + st.total, sk)[st.id]; changed++; }
+    });
+    Object.keys(g).forEach(id => { if (!ids.has(id)) delete g[id]; });
+  });
+  if (changed) touch();
+  return changed;
+}
 function renderGen() {
+  const nSync = syncSplit();
+  if (nSync && S.step >= 7) setTimeout(() => toast(`Split-up updated for ${nSync} student record${nSync > 1 ? 's' : ''} whose Series marks changed.`, 'ok'), 0);
   setTimeout(renderDl, 0);
   const ready = ['s1', 's2'].every(sk => S.qp.papers[sk].confirmed && qpStruct(sk).ok);
   const stale = S.qp.gen && S.qp.genSig !== structSig();
@@ -2828,7 +2849,8 @@ $('#genOut').addEventListener('click', e => {
 $('#genOut').addEventListener('change', e => {
   const t = e.target.closest('[data-sv]'); if (!t) return;
   const [sk, pid, i] = t.dataset.sv.split('|'); const val = numOrNull(t.value);
-  const r = S.qp.gen[sk][pid] = S.qp.gen[sk][pid] && S.qp.gen[sk][pid].vals ? S.qp.gen[sk][pid] : { vals: qpStruct(sk).eff.map(() => 0) };
+  const tot = (splitStudents(sk).find(x => x.id === pid) || {}).total;
+  const r = S.qp.gen[sk][pid] = S.qp.gen[sk][pid] && S.qp.gen[sk][pid].vals ? S.qp.gen[sk][pid] : { vals: qpStruct(sk).eff.map(() => 0), t: tot };
   r.vals[+i] = val == null ? 0 : val; r.edited = true;
   const y = window.scrollY, sc = $('#genOut .tw') ? $('#genOut .tw').scrollTop : 0; renderGen(); window.scrollTo(0, y); if ($('#genOut .tw')) $('#genOut .tw').scrollTop = sc; touch();
 });
